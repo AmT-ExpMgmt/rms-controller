@@ -107,16 +107,22 @@ def _forget(name: str) -> None:
     ss["_keys_msg"] = ("ok", "Forgotten.")
 
 
+def _ready(label: str, where: str) -> None:
+    """A key that is already known: the same label as an input box, then a green 'Ready' line saying where it came from."""
+    st.markdown(f'<div class="key-ready"><div class="kr-l">{_html.escape(label)}</div><div class="kr-v"><i class="lamp"></i>'
+                f'<b>Ready</b> {_html.escape(where)}</div></div>', unsafe_allow_html=True)
+
+
 def key_box(label: str, name: str, help_text: str) -> str:
     """One API key: the environment variable if set, else the saved key, else a box to type it in. No input box is drawn for a key that
     is already known, so a browser cannot autofill a saved login into it."""
     env = clean_key(secret(name))
     if env:
-        st.markdown(f"**{label}**  \n:green[ready] from `{name}` ({fingerprint(env)})")
+        _ready(label, f"from {name} ({fingerprint(env)})")
         return env
     saved = clean_key(_saved().get(name, ""))
     if saved:
-        st.markdown(f"**{label}**  \n:green[ready] your saved key ({fingerprint(saved)})")
+        _ready(label, f"your saved key ({fingerprint(saved)})")
         st.button("Forget this key", key=f"forget_{name}", on_click=_forget, args=(name,))
         return saved
     return clean_key(st.text_input(label, type="password", help=help_text, key=f"typed_{name}", autocomplete="off",

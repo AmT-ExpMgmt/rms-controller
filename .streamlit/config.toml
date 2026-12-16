@@ -1,0 +1,11 @@
+# App theme: navy actions on white, so Streamlit's default red never appears.
+[theme]
+base = "light"
+primaryColor = "#14304D"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F2F4F7"
+textColor = "#1B2633"
+font = "sans serif"
+
+[client]
+toolbarMode = "viewer"

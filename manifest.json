@@ -15,13 +15,16 @@
   },
   "files": {
     "streamlit_app.py": {
-      "checksum": "e1b9f7e2b06fff65cd600a8533a60621"
+      "checksum": "b011d30135a60f426c187dfe3cd33e22"
     },
     "requirements.txt": {
       "checksum": "4eb8056ac0096e2f14d48c460d94fb0b"
     },
+    ".streamlit/config.toml": {
+      "checksum": "42756479c2eb6229c7763338fdaac97b"
+    },
     "rmsc/__init__.py": {
-      "checksum": "4d773857ff791d2be4393b09d8999e19"
+      "checksum": "77d76bd1a4512d86d3cc3bd5d64cafcc"
     },
     "rmsc/analyses.py": {
       "checksum": "2bfefe6b84956898b2e6130d8ba3ee6c"
@@ -50,6 +53,9 @@
     "rmsc/li.py": {
       "checksum": "8361adcfd7ddcfb7f129df39da3596cb"
     },
+    "rmsc/locaal.py": {
+      "checksum": "448ab5037813361934b6574361feeff2"
+    },
     "rmsc/perils.py": {
       "checksum": "7a2f5f35bc8e00682be45cd184141336"
     },
@@ -72,7 +78,7 @@
       "checksum": "99c4bfdb1f85cf969cc05cba05bb54bb"
     },
     "rmsc/ui/common.py": {
-      "checksum": "b15aea861e5f04bf6d36936d4d593e3d"
+      "checksum": "04e4d0c27dbfc4e68b54cfb198f5d51b"
     },
     "rmsc/ui/p_delete.py": {
       "checksum": "f5dbd95144c02444a7ab1c83a0b787e8"
@@ -90,7 +96,7 @@
       "checksum": "1473a56e131c4d50ece2cfb4c949d9a5"
     },
     "rmsc/ui/p_locaal.py": {
-      "checksum": "23fbb9c429f9c2e354be12de0cd52ad4"
+      "checksum": "e689b63a4e8810ccc2de255f382a960e"
     },
     "rmsc/ui/p_plt.py": {
       "checksum": "ec6865624418b215131c3143104df544"

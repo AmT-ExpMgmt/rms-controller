@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-INCLUDE = ["streamlit_app.py", "requirements.txt"] + sorted(str(p.relative_to(ROOT)).replace("\\", "/") for p in (ROOT / "rmsc").rglob("*.py"))
+INCLUDE = ["streamlit_app.py", "requirements.txt", ".streamlit/config.toml"] + sorted(str(p.relative_to(ROOT)).replace("\\", "/") for p in (ROOT / "rmsc").rglob("*.py"))
 manifest = {"version": 1, "locale": "English_United Kingdom.1252", "metadata": {"appmode": "python-streamlit", "entrypoint": "streamlit_app"},
             "python": {"version": "3.11.9", "package_manager": {"name": "pip", "version": "21.3.1", "package_file": "requirements.txt"}},
             "files": {f: {"checksum": hashlib.md5((ROOT / f).read_bytes()).hexdigest()} for f in INCLUDE},
