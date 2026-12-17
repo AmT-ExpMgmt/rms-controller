@@ -131,7 +131,7 @@ def _show() -> None:
     aep, oep = ep.get("AEP") or {}, ep.get("OEP") or {}
     C.kpis([("Average annual loss", charts.fmt_money(s_.get("purePremium")), f"{persp} {ccy}".strip(), "#14304D"), ("Std deviation", charts.fmt_money(s_.get("stdDev")), "", "#1F4A75"),
             ("CV", f"{s_['cv']:.2f}" if s_.get("cv") is not None else "-", "coefficient of variation", "#8A94A6"),
-            ("1 in 100 (AEP)", charts.fmt_money(aep.get(100)), "annual total", "#B5651D"), ("1 in 250 (OEP)", charts.fmt_money(oep.get(250)), "largest single event", "#B7791F")])
+            ("1 in 100 (AEP)", charts.fmt_money(aep.get(100)), "annual total", "#14304D"), ("1 in 250 (OEP)", charts.fmt_money(oep.get(250)), "largest single event", "#14304D")])
     t1, t2, t3, t4 = st.tabs(["EP curve", "Statistics", "RDS events", "Top 10 locations"])
     with t1:
         frame = _ep_frame(d, persp)

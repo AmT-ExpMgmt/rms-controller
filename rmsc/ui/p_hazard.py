@@ -461,7 +461,7 @@ def _li_lookup(conn: C.Conn) -> None:
         ss["_haz_count"] = (sig, li.count_requests(sub, cols, picked))
     total, sendable = ss["_haz_count"][1]
     C.kpis([("Locations", f"{len(sub):,}", "to look up", "#14304D"), ("Layers", str(len(picked)), "selected", "#1F4A75"),
-            ("Requests", f"{sendable:,}", f"{total - sendable:,} not sent (duplicates or not applicable)" if total != sendable else "none skipped", "#B7791F")])
+            ("Requests", f"{sendable:,}", f"{total - sendable:,} not sent (duplicates or not applicable)" if total != sendable else "none skipped", "#14304D")])
     ok = st.checkbox(f"I understand these lookups may be chargeable. Send {sendable:,} request(s).", key="haz_confirm")
     workers = st.slider("Parallel requests", 1, 12, 6, key="haz_workers", help="Lower this if RMS returns 'too many requests' (429).")
     if st.button("Run layers", type="primary", key="haz_go", disabled=not ok or sendable == 0) and C.need_key(conn, "li"):

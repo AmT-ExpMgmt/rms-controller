@@ -192,9 +192,16 @@ def section(text: str) -> None:
     st.markdown(f'<div class="h-sec">{_html.escape(text)}</div>', unsafe_allow_html=True)
 
 
+STATUS_COLORS = {"#2E7D5B": "on", "#B23A48": "bad", "#B7791F": "off"}
+
+
 def kpis(items: list) -> None:
-    """items: [(label, value, caption, colour)]"""
-    cards = "".join(f'<div class="kpi" style="border-left-color:{c}"><div class="kl">{_html.escape(str(a))}</div>'
+    """items: [(label, value, caption, colour)]. Only a status colour (green ok, amber warning, red failed) is drawn, as a dot by the label;
+    any other colour is ignored so the figures stay quiet."""
+    def dot(c):
+        cls = STATUS_COLORS.get(str(c).upper())
+        return f'<i class="lamp" style="background:{c}"></i>' if cls else ""
+    cards = "".join(f'<div class="kpi"><div class="kl">{dot(c)}{_html.escape(str(a))}</div>'
                     f'<div class="kv">{_html.escape(str(v))}</div><div class="kc">{_html.escape(str(cap))}</div></div>' for a, v, cap, c in items)
     st.markdown(f'<div class="kpis">{cards}</div>', unsafe_allow_html=True)
 
@@ -544,5 +551,5 @@ def show_map(df: pd.DataFrame, lat: str, lon: str, color_col: str = "fill_color"
                       get_line_color=[255, 255, 255], line_width_min_pixels=1, **radius_kw)
     view = pdk.ViewState(latitude=float(d["_lat"].mean()), longitude=float(d["_lon"].mean()), zoom=_zoom_for(d["_lat"], d["_lon"]), pitch=0)
     st.pydeck_chart(pdk.Deck(layers=[layer], initial_view_state=view, map_provider="carto", map_style="light", height=height,
-                             tooltip={"html": tooltip, "style": {"backgroundColor": "#14304D", "color": "white"}} if tooltip else None))
+                             tooltip={"html": tooltip, "style": {"backgroundColor": "#00183E", "color": "white"}} if tooltip else None))
     return len(d)

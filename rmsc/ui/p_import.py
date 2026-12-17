@@ -78,7 +78,7 @@ def render(conn: C.Conn) -> None:
     best = next((r for r in an["tiv_by_peril"] if r["Peril prefix"] == an["tiv_prefix"]), None)
     C.kpis([("ACC rows", f"{an['acc_rows']:,}", acc_f.name, "#14304D"), ("LOC rows", f"{an['loc_rows']:,}", loc_f.name, "#1F4A75"),
             ("Accounts", f"{len(an['expected']):,}", "in the ACC file", "#2E7D5B"),
-            ("TIV in file", f"{best['Total']:,.0f}" if best else "-", (an["tiv_prefix"] + " cover values") if an["tiv_prefix"] else "no *CV1VAL columns found", "#B7791F")])
+            ("TIV in file", f"{best['Total']:,.0f}" if best else "-", (an["tiv_prefix"] + " cover values") if an["tiv_prefix"] else "no *CV1VAL columns found", "#14304D")])
     for e in an["errors"]:
         st.error(e)
     for w in an["warnings"]:

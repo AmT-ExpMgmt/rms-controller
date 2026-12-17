@@ -239,7 +239,7 @@ def _plan_view(conn: C.Conn, plan: dict) -> None:
 
     n_groups = len({(R.layer_of(i["portfolio_name"]).lower() if by_layer else i["portfolio_id"]) for i in items}) if group else 0
     C.kpis([("Portfolios", f"{len({i['portfolio_id'] for i in items}):,}", "with something to run", "#14304D"), ("Analyses to start", f"{len(items):,}", "one per tick", "#1F4A75"),
-            ("Treaties applied", f"{len(valid) if use_tr else 0:,}", "to each analysis", "#B7791F"), ("Groups", f"{n_groups:,}" if group else "off", "at most", "#8A94A6")])
+            ("Treaties applied", f"{len(valid) if use_tr else 0:,}", "to each analysis", "#14304D"), ("Groups", f"{n_groups:,}" if group else "off", "at most", "#8A94A6")])
     if not items:
         st.info("Nothing is ticked. Use the quick pick or tick the boxes above.")
         return
