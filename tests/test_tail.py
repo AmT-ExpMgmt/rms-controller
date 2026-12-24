@@ -190,3 +190,11 @@ def test_failed_account_is_blank_not_zero():
 def test_dlm_aggregate_falls_back_and_rl_is_refused():
     assert "aggregate" in drivers("account", "DLM", basis="AEP")["notes"][0]
     assert "GU" in drivers("account", perspective="RL")["problem"]
+
+
+def test_any_return_period_and_its_limits():
+    small, big = drivers("account", rp=60), drivers("account", rp=5000)
+    assert not small["problem"] and small["tolerance"] == T.TIE_BETWEEN_PCT and small["pml"] < big["pml"]
+    assert any("simulated years lie beyond" in n for n in big["notes"]) and "between" in drivers("account", rp=1)["problem"]
+    d = drivers("account", "DLM", rp=137)
+    assert d["df"][T.labels(137)["pml%"]].sum() == pytest.approx(100)

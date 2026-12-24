@@ -15,7 +15,7 @@
   },
   "files": {
     "streamlit_app.py": {
-      "checksum": "6e1d9fe94bf3f2e361081e0a948549bf"
+      "checksum": "f92ed1fad9abc33cff98c6a50456ced5"
     },
     "requirements.txt": {
       "checksum": "4eb8056ac0096e2f14d48c460d94fb0b"
@@ -24,7 +24,7 @@
       "checksum": "f627919f71d59b3b8d77093f2ea1ba01"
     },
     "rmsc/__init__.py": {
-      "checksum": "e80961edcc78349a33396b93328abff6"
+      "checksum": "85ea8dbe46a0094fd5ca3f48fef69ee2"
     },
     "rmsc/accaal.py": {
       "checksum": "eb3c06e53bbf2b01314fdae62fc87d7c"
@@ -81,7 +81,7 @@
       "checksum": "a381ce51a41dd5ccc9bc9ed38d5b025f"
     },
     "rmsc/tail.py": {
-      "checksum": "7faa862381b871cdc856fb8c96bfddc2"
+      "checksum": "2140f476119c229d07369974820ba272"
     },
     "rmsc/ui/__init__.py": {
       "checksum": "99c4bfdb1f85cf969cc05cba05bb54bb"
@@ -90,7 +90,7 @@
       "checksum": "4c0b3ce3e902dad16a41a3e7bba5075f"
     },
     "rmsc/ui/p_accaal.py": {
-      "checksum": "4ba36877eecc3cd121001b2f05b7cc1d"
+      "checksum": "04cfe939a664a069ff2197313c1ffcc0"
     },
     "rmsc/ui/p_delete.py": {
       "checksum": "f5dbd95144c02444a7ab1c83a0b787e8"
@@ -108,7 +108,10 @@
       "checksum": "1473a56e131c4d50ece2cfb4c949d9a5"
     },
     "rmsc/ui/p_locaal.py": {
-      "checksum": "e689b63a4e8810ccc2de255f382a960e"
+      "checksum": "891906dfb0ca309f805570139a964732"
+    },
+    "rmsc/ui/p_losses.py": {
+      "checksum": "60c4e7dbb49f3906d0f5f8facf2ed0cc"
     },
     "rmsc/ui/p_plt.py": {
       "checksum": "ec6865624418b215131c3143104df544"
@@ -123,7 +126,7 @@
       "checksum": "1e6279d8cc66703b53a013da8d849fd6"
     },
     "rmsc/ui/p_tail.py": {
-      "checksum": "bcd0f26705c3ba26a2f8bcbee63c7473"
+      "checksum": "f172eac513fcf78143cbb9d32b21341f"
     }
   },
   "environment": {

@@ -3,6 +3,7 @@ loss rates, and a check of each analysis against RMS's own AAL. The map is optio
 from __future__ import annotations
 
 import time
+from typing import Optional
 
 import pandas as pd
 import streamlit as st
@@ -32,9 +33,11 @@ def _fmt(df: pd.DataFrame, money=(), pct=()) -> pd.DataFrame:
     return out
 
 
-def render(conn: C.Conn) -> None:
-    C.title("AAL and location information", "Pick analyses; get every location with its address, TIV and the AAL for each peril side by side.")
-    ids = C.pick_analyses(conn, "la")
+def render(conn: C.Conn, ids: Optional[list] = None) -> None:
+    """ids: the analyses picked on the Losses screen; None = a screen of its own, with its own picker."""
+    if ids is None:
+        C.title("AAL and location information", "Pick analyses; get every location with its address, TIV and the AAL for each peril side by side.")
+        ids = C.pick_analyses(conn, "la")
     a, b, c, d, e = st.columns([1.1, 1.2, 1.7, 2.1, 1.6])
     persps = a.multiselect("Perspectives", PERSPECTIVE_CODES, default=["GR"], key="la_persp",
                            help="Each must have been saved by the analysis's output profile. One AAL column per peril, sub-peril and perspective.")

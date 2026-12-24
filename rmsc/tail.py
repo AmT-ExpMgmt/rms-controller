@@ -34,7 +34,8 @@ from .levels import YES, figures, judge
 from .riskdata import as_list, fetch_pages, g, gobj
 
 BAND = (0.75, 1.25)
-TIE_PCT, OVER_PCT = 2.0, 2.0
+TIE_PCT, TIE_BETWEEN_PCT, OVER_PCT = 2.0, 5.0, 2.0                # between two points of RMS's curve its own figure is a reading, so more slack
+MIN_RP, MAX_RP, FEW_YEARS = 2, 10_000, 20
 PAGE, MAX_ACCOUNT_ROWS, MAX_PORTFOLIO_ROWS = 1000, 1_000_000, 5_000_000
 RESULT_COLUMNS = ["Rank", "Account Number", "Account Name"]
 
@@ -196,6 +197,7 @@ class HdTail:
             if w.empty or not 0 < w.iloc[0] < 0.1 or w.max() - w.min() > 1e-6 * w.max():
                 raise ValueError("RMS gave neither the number of simulated years nor one weight per year, so a return period cannot be worked out")
             self.weight = float(w.iloc[0])
+        self.years_in_tail = p / self.weight
         self.size = f"worst {p / self.weight:,.0f} of {1 / self.weight:,.0f} simulated years"
         if p * BAND[0] < self.weight:
             raise ValueError(f"there are only {1 / self.weight:,.0f} simulated years, too few for a 1-in-{rp:g}")
@@ -304,6 +306,15 @@ def rms_curve_value(curves: dict, rp: float, *names) -> Optional[float]:
     return float(np.interp(math.log(rp), [math.log(k) for k, _v in pts], [v for _k, v in pts]))
 
 
+def on_curve(curves: dict, rp: float, name: str) -> bool:
+    """Is this return period one of the points of RMS's curve?"""
+    return any(float(k) == rp for c, v in (curves or {}).items() if c.upper().replace("_", "-") == name for k in v)
+
+
+def band_text(rp: float) -> str:
+    return f"{rp / BAND[1]:,.0f} to {rp / BAND[0]:,.0f} year"
+
+
 def labels(rp: float) -> dict:
     n = f"{rp:g}"
     return {"pml": f"Contribution to 1-in-{n}", "pml%": f"% of 1-in-{n}", "cum": "Cumulative %", "tvar": f"Contribution to TVaR {n}", "tvar%": f"% of TVaR {n}",
@@ -330,6 +341,8 @@ def tail_drivers(rd, analysis_id, perspective: str = "GR", rp: float = 250.0, ba
         return stop(why)
     if g(meta, "isGroup").lower() == "true" or "group" in out["Engine"].lower():
         return stop("this is a grouped analysis; pick the analyses inside it")
+    if not MIN_RP <= rp <= MAX_RP:
+        return stop(f"the return period must be between {MIN_RP} and {MAX_RP:,} years")
     if perspective not in ("GU", "GR"):
         return stop("only ground up (GU) and gross (GR) losses can be shared over accounts")
     aid, hd = g(meta, "analysisId") or str(analysis_id), "HD" in out["Engine"].upper()
@@ -384,6 +397,8 @@ def tail_drivers(rd, analysis_id, perspective: str = "GR", rp: float = 250.0, ba
         return stop(str(exc))
     curves, _err = rd.ep(aid, meta, perspective)
     rms_pml, rms_tvar = rms_curve_value(curves, rp, out["basis"]), rms_curve_value(curves, rp, f"TCE-{out['basis']}")
+    exact = on_curve(curves, rp, out["basis"])
+    out["tolerance"] = TIE_PCT if exact else TIE_BETWEEN_PCT
 
     # 4. every account's part in it
     res, failed, n = {}, {}, len(pick)
@@ -423,8 +438,11 @@ def tail_drivers(rd, analysis_id, perspective: str = "GR", rp: float = 250.0, ba
     stray = max((v["stray"] for v in res.values() if v), default=0.0)
     if rms_pml is None:
         out["notes"].append(f"RMS gave no {out['basis']} curve at 1-in-{rp:g}, so the portfolio figure could not be checked against it.")
-    elif abs(tail.pml / rms_pml - 1) * 100 > TIE_PCT if rms_pml else True:
-        out["notes"].append(f"The 1-in-{rp:g} worked out here ({tail.pml:,.0f}) differs from RMS's own ({rms_pml:,.0f}) by more than {TIE_PCT:g}%. Find out why before using the shares.")
+    elif abs(tail.pml / rms_pml - 1) * 100 > out["tolerance"] if rms_pml else True:
+        out["notes"].append(f"The 1-in-{rp:g} worked out here ({tail.pml:,.0f}) differs from RMS's own ({rms_pml:,.0f}" + ("" if exact else ", read between two points of its curve")
+                            + f") by more than {out['tolerance']:g}%. Find out why before using the shares.")
+    if hd and tail.years_in_tail < FEW_YEARS:
+        out["notes"].append(f"Only {tail.years_in_tail:.0f} simulated years lie beyond 1-in-{rp:g}, so the shares can change a lot from one model run to the next. A shorter return period is steadier.")
     if max(covered) > 100 + OVER_PCT:
         out["notes"].append(f"The accounts add up to {max(covered):.0f}% of the portfolio, which cannot be right: some losses are counted twice. Do not use these shares.")
     if stray > 0.01:

@@ -1,12 +1,14 @@
-"""12 - the accounts that drive the portfolio's 1-in-250 (or another return period), one table per analysis."""
+"""PML by account (on the Losses screen): the accounts that drive the portfolio's loss at any return period, one table per analysis."""
 from __future__ import annotations
+
+from typing import Optional
 
 import pandas as pd
 import streamlit as st
 
 from .. import exports
 from ..config import redact
-from ..tail import labels, summary_frame, tail_drivers
+from ..tail import MAX_RP, MIN_RP, band_text, labels, summary_frame, tail_drivers
 from . import common as C
 
 ss = st.session_state
@@ -14,15 +16,18 @@ BASIS = {"Occurrence (OEP): the largest event of the year": "OEP", "Aggregate (A
 RED, AMBER, GREEN = "#B23A48", "#B7791F", "#2E7D5B"
 
 
-def render(conn: C.Conn) -> None:
-    C.title("What drives the 1-in-250", "Pick one analysis per peril; see how much each account adds to the portfolio's 1-in-250 loss and to the average loss beyond it (TVaR).")
-    ids = C.pick_analyses(conn, "td")
+def render(conn: C.Conn, ids: Optional[list] = None) -> None:
+    """ids: the analyses picked on the Losses screen; None = a screen of its own, with its own picker."""
+    if ids is None:
+        C.title("PML by account", "Pick one analysis per peril; see how much each account adds to the portfolio's 1-in-250 loss and to the average loss beyond it (TVaR).")
+        ids = C.pick_analyses(conn, "td")
     a, b, c, d = st.columns([1, 1, 2.4, 1.6])
     persp = a.selectbox("Perspective", ["GR", "GU"], key="td_persp", help="Gross or ground up. After treaties, a loss cannot be shared over accounts by adding up.")
-    rp = b.selectbox("Return period", [100, 200, 250, 500, 1000], index=2, key="td_rp")
+    rp = int(b.number_input("Return period (years)", min_value=MIN_RP, max_value=MAX_RP, value=250, step=50, key="td_rp",
+                            help=f"Any whole number from {MIN_RP} to {MAX_RP:,}, for example 100, 250 or 1000. Change it and press the button again."))
     basis = c.selectbox("Curve", list(BASIS), key="td_basis", help="Aggregate works for HD analyses only; DLM analyses always use occurrence.")
     top_n = d.number_input("Accounts to read (0 = all)", min_value=0, value=50, step=25, key="td_top",
-                           help="The accounts with the largest AAL. Each is a separate read from RMS, so more takes longer. The result says how much of the 1-in-250 they cover.")
+                           help="The accounts with the largest AAL. Each is a separate read from RMS, so more takes longer. The result says how much of the loss they cover.")
     if not ids:
         st.info("Select one or more analyses above.")
     else:
@@ -38,7 +43,7 @@ def render(conn: C.Conn) -> None:
             bar.empty()
             summ, stamp = summary_frame(res, rp), exports.stamp()
             sheets = {"Summary": summ, **{f"{r['Peril'] or 'Analysis'} {r['Analysis ID']}": r["df"] for r in res if len(r["df"])}}
-            ss["td_result"] = {"res": res, "rp": rp, "persp": persp, "ids": ids, "files": {f"tail_drivers_{rp}_{stamp}.xlsx": exports.xlsx_bytes(sheets)}}
+            ss["td_result"] = {"res": res, "rp": rp, "persp": persp, "ids": ids, "files": {f"pml_by_account_{rp}_{stamp}.xlsx": exports.xlsx_bytes(sheets)}}
     _show()
 
 
@@ -55,7 +60,7 @@ def _show() -> None:
         df, ccy = r["df"], r["Currency"]
         gap = abs(r["pml"] / r["rms_pml"] - 1) * 100 if r["rms_pml"] else None
         C.kpis([(f"1-in-{rp} ({r['basis']}, {held['persp']})", f"{r['pml']:,.0f}", ccy, "#14304D"),
-                ("RMS's own figure", f"{r['rms_pml']:,.0f}" if r["rms_pml"] else "-", f"{gap:.1f}% apart" if gap is not None else "not available", GREEN if gap is not None and gap <= 2 else AMBER),
+                ("RMS's own figure", f"{r['rms_pml']:,.0f}" if r["rms_pml"] else "-", f"{gap:.1f}% apart" if gap is not None else "not available", GREEN if gap is not None and gap <= r["tolerance"] else AMBER),
                 (f"TVaR {rp}", f"{r['tvar']:,.0f}", f"{ccy}, the average beyond the 1-in-{rp}", "#1F4A75"),
                 ("Covered", f"{r['covered_pml']:.0f}%", f"of the 1-in-{rp}, by {r['read']:,} of {r['accounts']:,} accounts", GREEN if 90 <= r["covered_pml"] <= 102 else AMBER)])
         for t in r["notes"]:
@@ -66,7 +71,8 @@ def _show() -> None:
         cfg = {**{x: st.column_config.NumberColumn(x, format="localized", step=1) for x in money},
                **{x: st.column_config.NumberColumn(x, format="%.1f%%") for x in (lb["pml%"], lb["cum"], lb["tvar%"], "% of AAL")}, lb["ratio"]: st.column_config.NumberColumn(lb["ratio"], format="%.1fx")}
         C.dataframe(df, hide_index=True, height=380, column_config=cfg, **C.STRETCH)
-        st.caption(f"{r['tail']}; event losses read {r['route']}. Above 1x in '{lb['ratio']}' means the account weighs more in the tail than its AAL suggests.")
-    st.caption("Each peril has its own 1-in-250. They cannot be added up into an all-perils figure.")
+        st.caption(f"{r['tail']}; event losses read {r['route']}. Above 1x in '{lb['ratio']}' means the account weighs more in the tail than its AAL suggests. "
+                   f"The contribution to the 1-in-{rp} is averaged over the {band_text(rp)} losses, because a single event would be a lottery.")
+    st.caption("Each peril has its own PML. They cannot be added up into an all-perils figure.")
     if any(len(r["df"]) for r in held["res"]):
-        C.downloads("Tail drivers", f"1_in_{rp}", held["files"], {"analyses": held["ids"], "perspective": held["persp"], "return_period": rp}, key="td_dl")
+        C.downloads("PML by account", f"1_in_{rp}", held["files"], {"analyses": held["ids"], "perspective": held["persp"], "return_period": rp}, key="td_dl")

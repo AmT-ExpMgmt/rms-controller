@@ -1,7 +1,8 @@
-"""11 - AAL by account number: one row per account with its policy number(s), blanket premium, TIV and an AAL column per peril and perspective."""
+"""AAL by policy / account (on the Losses screen) number: one row per account with its policy number(s), blanket premium, TIV and an AAL column per peril and perspective."""
 from __future__ import annotations
 
 import time
+from typing import Optional
 
 import pandas as pd
 import streamlit as st
@@ -41,9 +42,11 @@ def _columns(df: pd.DataFrame) -> dict:
     return cfg
 
 
-def render(conn: C.Conn) -> None:
-    C.title("AAL by account", "Pick analyses; get one row per account number with its policy number(s), blanket premium and the AAL for each peril side by side.")
-    ids = C.pick_analyses(conn, "aa")
+def render(conn: C.Conn, ids: Optional[list] = None) -> None:
+    """ids: the analyses picked on the Losses screen; None = a screen of its own, with its own picker."""
+    if ids is None:
+        C.title("AAL by account", "Pick analyses; get one row per account number with its policy number(s), blanket premium and the AAL for each peril side by side.")
+        ids = C.pick_analyses(conn, "aa")
     a, b, c = st.columns([1.2, 2.2, 2.4])
     persps = a.multiselect("Perspectives", PERSPECTIVE_CODES, default=["GR"], key="aa_persp", help="Each must have been saved by the analysis's output profile.")
     mode_label = b.selectbox("Blanket premium", list(MODE_OPTIONS), key="aa_premium_mode",

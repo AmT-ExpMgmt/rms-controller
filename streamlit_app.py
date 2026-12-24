@@ -120,13 +120,11 @@ PAGES = [
     ("3  Import", "p_import"),
     ("4  EDMs and analyses", "p_lists"),
     ("5  Bulk delete", "p_delete"),
-    ("6  Location AAL", "p_locaal"),
+    ("6  Losses", "p_losses"),
     ("7  Results", "p_results"),
     ("8  PLT, ELT, Remetica", "p_plt"),
     ("9  Saved files", "p_saved"),
     ("10  Running Analysis", "p_run"),
-    ("11  Account AAL", "p_accaal"),
-    ("12  1-in-250 drivers", "p_tail"),
 ]
 LABELS = [p[0] for p in PAGES]
 ss = st.session_state

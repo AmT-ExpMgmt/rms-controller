@@ -9,13 +9,11 @@ One Streamlit workspace for the RMS / Moody's Intelligent Risk Platform jobs tha
 | 3 Import | Drop the LOC + ACC CSVs; creates the EDM, imports, verifies counts, optional geocode / hazard, import report. |
 | 4 EDMs and analyses | Searchable lists, newest created first, downloads in your macro / script layouts. |
 | 5 Bulk delete | Analyses or EDMs by name and / or ID, with protection, typed confirmation and read-back. |
-| 6 Location AAL | One row per location: address, TIV and an AAL column per peril and perspective. **Join on Location ID or Location Number.** The map is optional. |
+| 6 Losses | One choice of analyses, three views. **AAL by location**: address, TIV and an AAL column per peril and perspective (join on Location ID or Location Number; optional map). **AAL by policy / account**: policy number(s), blanket premium, TIV and AAL per account number. **PML by account**: what each account adds to the portfolio's loss at **any return period you type**, and to TVaR. |
 | 7 Results | EP curves, statistics, RDS events and top 10 locations by perspective. |
 | 8 PLT, ELT, Remetica | The logic of `Get PLT.py`, plus the optional ELT, AAL and settings. |
 | 9 Saved files | Everything saved with "Save a copy on the server". |
 | 10 Running Analysis | **Start the perils for an EDM or portfolio in RMS**, with the EDM's treaties, and group them afterwards if you want. See below. |
-| 11 Account AAL | One row per **account number**: policy number(s), **blanket premium**, TIV and an AAL column per peril and perspective. See below. |
-| 12 1-in-250 drivers | How much each account adds to the portfolio's **1-in-250 loss and TVaR**, per analysis. See below. |
 
 ## Running Analysis (screen 10)
 Choose an EDM, choose the whole EDM or some portfolios, press **Work out the plan**, check the table of ticks, then **Run**.
@@ -36,12 +34,12 @@ Tick layers in the table, or use **Quick pick** (all risk scores, all loss costs
 * **Try the first N rows** before running a whole list; the request count shows duplicates and skipped rows removed.
 * Risk score and loss cost layers use construction, occupancy, year built, stories and the building / contents / BI values if you map those columns (otherwise RMS applies its defaults).
 
-## Location AAL join (screen 6)
+## AAL by location: the join (screen 6)
 * **Location ID** (default): RMS's own ID.
 * **Location Number**: the number from your location file. Use it when the analyses were run on a copy of the EDM (so the Location IDs differ), or to line up analyses from different EDMs in one table. A Location Number is only unique inside one account, so a number used more than once is never guessed at: those rows are kept apart and counted in the log.
 
-## Account AAL (screen 11)
-The location AAL of screen 6 added up by account, with the account number, policy number(s) and blanket premium (`blanketPremium`, your BLANPREAMT) read from the EDM.
+## AAL by policy / account (screen 6)
+The location AAL added up by account, with the account number, policy number(s) and blanket premium (`blanketPremium`, your BLANPREAMT) read from the EDM.
 * **Premium over perils:** RMS holds one policy record per peril. The premium is added up if it is split by peril and counted once if the full amount is repeated on each. "Automatic" compares the amounts and says which it used. Layers of one peril are always added.
 * **Left blank, never guessed:** when the policy list cannot be read in full, or an account's policies are in several currencies.
 * **Several policy numbers on one account** are listed on its one row: location AAL cannot be split between policies. The Policies sheet has every record with its own premium.
@@ -50,12 +48,12 @@ The location AAL of screen 6 added up by account, with the account number, polic
 * **What can I get by policy?** checks whether the picked analyses hold statistics, PML curves and event losses by policy, account or location (this depends on the output profile they were run with), and says what could be built: standalone PML, TVaR, contribution to the 250.
 * Policies come from the standard `/policies` list; HD step policies are a separate RMS list and are not read.
 
-## 1-in-250 drivers (screen 12)
-Finds the events or simulated years that make up the portfolio's 1-in-250 (or 100, 200, 500, 1,000), then each account's loss in exactly those. The shares add up to the portfolio's figure; standalone PMLs do not.
+## PML by account (screen 6)
+Finds the events or simulated years that make up the portfolio's 1-in-250 (or any return period from 2 to 10,000 years), then each account's loss in exactly those. The shares add up to the portfolio's figure; standalone PMLs do not.
 * **Needs event losses by account or policy**, which only exist if the analysis's output profile saved them. If not, the screen says so.
 * **Contribution to 1-in-250** uses a band around it (the 200 to 333 year losses for 250), because one event alone would be a lottery. **Contribution to TVaR** uses everything beyond it.
 * **HD** uses the PLT (OEP or AEP). **DLM** uses the ELT with secondary uncertainty (OEP only); each event's tail loss is shared by mean loss, which is an approximation.
-* **Checked** against RMS's own EP curve, with a warning beyond 2%. The part of the 1-in-250 the accounts read do not explain is shown.
+* **Checked** against RMS's own EP curve, with a warning beyond 2% (5% when the return period lies between two points of that curve). The part of the 1-in-250 the accounts read do not explain is shown.
 * GU and GR only, one peril at a time.
 
 ## API keys
