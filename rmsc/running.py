@@ -537,7 +537,7 @@ class AnalysisRunner:
                 return
             for j in missing:
                 state["issues"].append(f"{self._label(j['run'])} on {j['portfolio_name']}: the job finished but no analysis with job id {j['job_id']} was found. "
-                                       f"Look in the analyses list (screen 4).")
+                                       f"Look in the analyses list (EDMs and analyses).")
         for j in state["jobs"]:
             if j["analysis_id"] and j["analysis_status"] and j["analysis_status"].lower() != "analyzed":
                 state["issues"].append(f"{self._label(j['run'])} on {j['portfolio_name']}: analysis {j['analysis_id']} has status '{j['analysis_status']}'")
@@ -613,7 +613,7 @@ class AnalysisRunner:
                 return
             for gr in need:
                 if not gr["group_analysis_id"]:
-                    state["notes"].append(f"The group '{gr['name']}' finished but was not found in the analyses list yet - check screen 4")
+                    state["notes"].append(f"The group '{gr['name']}' finished but was not found in the analyses list yet - check EDMs and analyses")
         self._next(state, "done")
 
 
@@ -679,7 +679,7 @@ def groups_frame(state: dict) -> pd.DataFrame:
 
 
 def analysis_ids(state: dict) -> list:
-    """The long analysis ids this run created (analyses first, then groups) - ready to paste into screens 6, 7 and 8."""
+    """The long analysis ids this run created (analyses first, then groups) - ready to paste into Losses, Results, or PLT, ELT, Remetica."""
     return [j["analysis_id"] for j in state["jobs"] if j["analysis_id"]] + [gr["group_analysis_id"] for gr in state["groups"] if gr["group_analysis_id"]]
 
 

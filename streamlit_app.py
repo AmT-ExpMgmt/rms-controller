@@ -19,25 +19,13 @@ if str(ROOT) not in sys.path:
 import streamlit as st  # noqa: E402
 
 from rmsc import APP_NAME, APP_VERSION  # noqa: E402
-from rmsc.ui.style import CSS  # noqa: E402
+from rmsc.ui.style import CSS, MENU  # noqa: E402
 
 st.set_page_config(page_title=APP_NAME, page_icon=":material/travel_explore:", layout="wide", initial_sidebar_state="collapsed")
 
 st.markdown(f"<style>{CSS}</style>", unsafe_allow_html=True)
 
-PAGES = [
-    ("1  Geocoder", "p_geocode"),
-    ("2  Hazards", "p_hazard"),
-    ("3  Import", "p_import"),
-    ("4  EDMs and analyses", "p_lists"),
-    ("5  Bulk delete", "p_delete"),
-    ("6  Losses", "p_losses"),
-    ("7  Results", "p_results"),
-    ("8  PLT, ELT, Remetica", "p_plt"),
-    ("9  Saved files", "p_saved"),
-    ("10  Running Analysis", "p_run"),
-    ("11  Exposure report", "p_report"),
-]
+PAGES = [(label, module) for _group, screens in MENU for label, module in screens]
 LABELS = [p[0] for p in PAGES]
 ss = st.session_state
 

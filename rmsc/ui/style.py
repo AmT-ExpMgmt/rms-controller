@@ -1,7 +1,12 @@
 """The look of the app: one stylesheet, in one place. Colours and shapes are the variables at the top; motion is at the bottom and is switched off for anyone who asks
 their computer for less of it. It is plain CSS on Streamlit's own elements, so a rule that a newer Streamlit no longer matches simply does nothing."""
 
-SCREENS = ("p_geocode", "p_hazard", "p_import", "p_lists", "p_delete", "p_losses", "p_results", "p_plt", "p_saved", "p_run", "p_report")
+# the menu: group -> (name, module in rmsc/ui). One row, every screen one click away; the group names stand above it
+MENU = (("Data", (("Geocoder", "p_geocode"), ("Hazards", "p_hazard"), ("Import", "p_import"), ("EDMs and analyses", "p_lists"), ("Bulk delete", "p_delete"))),
+        ("Run", (("Running Analysis", "p_run"),)),
+        ("Losses", (("Losses", "p_losses"), ("Results", "p_results"), ("Exposure report", "p_report"))),
+        ("Files", (("PLT, ELT, Remetica", "p_plt"), ("Saved files", "p_saved"))))
+SCREENS = tuple(module for _group, screens in MENU for _label, module in screens)
 
 BASE = """
 /* One navy for brand, text and actions; slate for secondary text; pale blue-grey surfaces. Colour otherwise only means status. */
@@ -38,8 +43,8 @@ h1, h2, h3, h4 { font-weight: 400; letter-spacing: -.01em; color: var(--navy); }
 .st-key-page { position: sticky; top: 0; z-index: 90; width: 100% !important; background: rgba(244,247,251,.95); box-shadow: 0 0 0 100vmax rgba(244,247,251,.95); clip-path: inset(0 -100vmax); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .st-key-page [data-testid="stButtonGroup"] { border-bottom: 1px solid var(--rule); width: 100%; }
 .st-key-page [role="radiogroup"] { gap: 0 !important; flex-wrap: wrap; }
-.st-key-page button { position: relative; background: transparent !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; padding: 11px 9px 11px !important; min-height: 0 !important; margin-bottom: -1px; }
-.st-key-page button::after { content:""; position:absolute; left:9px; right:9px; bottom:0; height:2px; border-radius:2px; background: var(--navy); transform: scaleX(0); transform-origin: left; transition: transform .28s var(--ease); }
+.st-key-page button { position: relative; background: transparent !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; padding: 28px 10px 10px !important; min-height: 0 !important; height: auto !important; max-height: none !important; margin-bottom: -1px; }
+.st-key-page button::after { content:""; position:absolute; left:10px; right:10px; bottom:0; height:2px; border-radius:2px; background: var(--navy); transform: scaleX(0); transform-origin: left; transition: transform .28s var(--ease); }
 .st-key-page button p { color: var(--slate) !important; font-size: .85rem; font-weight: 400; transition: color .15s; }
 .st-key-page button:hover p { color: var(--navy) !important; }
 .st-key-page button:hover::after { transform: scaleX(.35); }
@@ -152,6 +157,20 @@ MOTION = """
 # a change of screen: each has its own copy of the movement, because a browser replays one only when its name changes - so a click inside a screen never does
 ENTER = "\n".join(f'.st-key-scr_{s} {{ animation: enter_{s} .38s var(--ease) backwards; }}\n@keyframes enter_{s} {{ from {{ opacity:0; transform:translateY(8px); }} }}' for s in SCREENS)
 
+
+
+def _groups() -> str:
+    """The group names, drawn above the first screen of each group, with a hairline between the groups."""
+    out, at = ['.st-key-page [role="radiogroup"] button::before { position:absolute; top:8px; left:10px; font: 600 .64rem/1 var(--font); letter-spacing:.09em; text-transform:uppercase; color:#6B7A92; white-space:nowrap; }'], 1
+    for k, (name, screens) in enumerate(MENU):
+        first = f'.st-key-page [role="radiogroup"] button:nth-of-type({at})'
+        out.append(f'{first}::before {{ content:"{name}"; }}' + (f'\n{first} {{ margin-left: 10px !important; padding-left: 20px !important; box-shadow: -11px 0 0 -10px var(--haze) !important; }}\n{first}::before, {first}::after {{ left: 20px; }}' if k else ""))
+        at += len(screens)
+    # no room for one row: plain names, no captions or hairlines (they would land anywhere)
+    out.append('@media (max-width: 1240px) { .st-key-page [role="radiogroup"] button::before { display:none; } .st-key-page [role="radiogroup"] button:nth-of-type(n) { margin-left:0 !important; padding:9px !important; box-shadow:none !important; } .st-key-page [role="radiogroup"] button:nth-of-type(n)::after { left:9px; right:9px; } }')
+    return "\n".join(out)
+
+
 LAST = """
 @media (prefers-reduced-motion: reduce) { .stApp *, .stApp *::before, .stApp *::after, .stApp::before { animation: none !important; transition: none !important; } .trk-row.act .dot { background: var(--navy); }
     .stApp[data-test-script-state="running"]::before { background: var(--navy2); } }
@@ -159,4 +178,4 @@ LAST = """
 @media print { .stApp::before, .st-key-page, .mast .st { display: none !important; } }
 """
 
-CSS = BASE + MOTION + ENTER + LAST
+CSS = BASE + _groups() + MOTION + ENTER + LAST

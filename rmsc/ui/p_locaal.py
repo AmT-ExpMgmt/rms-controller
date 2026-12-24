@@ -78,8 +78,7 @@ def render(conn: C.Conn, ids: Optional[list] = None) -> None:
     if not persps:
         st.info("Choose at least one perspective.")
         return
-    st.caption(f"{len(ids)} analysis(es) x {len(persps)} perspective(s). Grouped (All Perils) analyses have no location-level results and are skipped. "
-               "Fire following (FF) and storm surge (SS) analyses get their own columns.")
+    st.caption("Grouped analyses are skipped. Fire following (FF) and storm surge (SS) get their own columns.")
     g1, g2, _ = st.columns([1.3, 1.6, 4])
     go = g1.button("Get AAL and location info", type="primary", key="la_go")
     test = g2.button("Test the first analysis (quick)", key="la_test", help="Runs each step on a small sample and says which one fails. For a Location Number join it also "
@@ -137,73 +136,82 @@ def _show_results() -> None:
         tie_kpi = ("Tie-out", f"{summ['ties']} of {summ['checked']}", "tie to RMS" if not summ["gaps"] else f"tie to RMS, {summ['gaps']} gap(s)",
                    "#2E7D5B" if not summ["gaps"] else "#B23A48")
     C.kpis([("Locations", f"{len(df):,}", "rows", "#14304D"), ("AAL columns", f"{len(peril_cols):,}", "peril, sub-peril x perspective", "#1F4A75"), tie_kpi,
-            ("Problems", f"{len(bad):,}", "see the log below", "#B23A48" if len(bad) else "#2E7D5B"), ("Time", f"{res['seconds']:.0f} s", "this run", "#8A94A6")])
-    st.caption(f"Joined on **{res.get('join', 'Location ID')}**.")
+            ("Problems", f"{len(bad):,}", "see Checks" if len(bad) else "none found", "#B23A48" if len(bad) else "#2E7D5B"), ("Time", f"{res['seconds']:.0f} s", "this run", "#8A94A6")])
+    # what to know, in one line; the rest is on the Checks tab
+    included = bool(res.get("made")) and any(" FF AAL (" in c or " SS AAL (" in c for cols in res["made"].values() for c in cols)
+    kinds = " and ".join(name for tag, name in ((" FF AAL (", "fire following"), (" SS AAL (", "storm surge")) if any(tag in c for c in split_cols))
+    line, more = [], [f"Rows are joined on {res.get('join', 'Location ID')}."]
     if split_cols:
-        st.caption("Fire following (FF) and storm surge (SS) are separate columns: " + ", ".join(f"`{c}`" for c in split_cols) + ". Whether they overlap the main column "
-                   "depends on how the analyses were set up (for example, if your main hurricane analysis already includes storm surge, adding SS counts surge twice). "
-                   "The Total AAL has a tick to include or leave them out.")
-    if res.get("made"):
-        sub_in = any(" FF AAL (" in c or " SS AAL (" in c for cols in res["made"].values() for c in cols)
-        st.caption("Total AAL = the AAL columns of that perspective added up" + (", fire following and storm surge included." if sub_in else
-                                                                              (", fire following and storm surge left out." if split_cols else ".")))
+        line.append(f"The total includes {kinds}: leave it out if the main analysis already has it." if included else f"The total leaves out {kinds}.")
     if res.get("rates"):
-        st.caption(f"Loss rate = AAL / TIV in {RATE_UNITS[res['rate_unit']][2]}, blank where the TIV is 0 or unknown. Sort a column on the screen to rank the locations.")
+        more.append(f"Loss rate is AAL / TIV in {RATE_UNITS[res['rate_unit']][2]}, blank where the TIV is 0 or unknown.")
     elif res.get("rate_wanted") and not res.get("details"):
-        st.caption("No loss rate: it needs the EDM details (TIV), which were not read.")
+        line.append("No loss rate, because TIV was not read.")
+    if res.get("top_n"):
+        line.append(f"Only the largest {res['top_n']:,} locations per analysis were read, so totals are partial.")
+    if res.get("zero_filled"):
+        more.append(f"{res['zero_filled']:,} blank AALs were set to 0: the location has no loss for that peril or perspective.")
     from_edm, conflicts = int(log.get("Numbers from EDM", pd.Series([0])).fillna(0).sum()), int(log.get("Number conflicts", pd.Series([0])).fillna(0).sum())
     if from_edm:
-        st.caption(f"RMS did not return a Location Number on {from_edm:,} AAL row(s), so those numbers were taken from the EDM by Location ID.")
+        more.append(f"{from_edm:,} Location Numbers came from the EDM, because RMS did not return them.")
     if conflicts:
-        st.warning(f"{conflicts:,} AAL row(s) have a Location Number that differs from the EDM's number for the same Location ID, so their details were not attached. "
-                   "The log shows a few numbers from each side; if they are the same numbers written differently, use the Location ID join.")
+        st.warning(f"**{conflicts:,} rows not matched:** their Location Number differs from the EDM's. If it is the same number written differently, join on Location ID.")
     if int(log.get("Overwritten cells", pd.Series([0])).fillna(0).sum()):
-        st.warning("Two analyses were written to the same column, and where they overlap the later one replaced the earlier. The log says which (Overwritten cells).")
+        st.warning("**Two analyses fill the same column.** Where they overlap, the later one was kept. See Checks.")
     if len(bad):
-        st.warning("Some analyses were skipped or returned no location AAL. The log says why.")
+        st.warning("**Some analyses gave no location AAL.** See Checks.")
     elif no_detail:
-        st.warning("Rows came back without address details - see the log.")
+        st.warning("**No address details came back.** See Checks.")
     if log["Status"].astype(str).str.contains("not split out").any():
-        st.warning("A portfolio named FF or SS was not split out because its peril does not fit (see 'Sub-peril:' in the log Status).")
-    if res.get("zero_filled"):
-        st.caption(f"{res['zero_filled']:,} blank AAL value(s) were set to 0: the location had no AAL row for that peril or perspective.")
+        st.warning("**A portfolio named FF or SS was not split out,** because its peril does not fit. See Checks.")
     ties = res.get("ties")
     if summ is not None and ties is not None and not ties.empty:
         for _i, r in ties[ties["Tie-out"] == "GAP"].iterrows():
             pct = "" if r["Difference %"] is None or r["Difference %"] != r["Difference %"] else f", {r['Difference %']:+.2f}%"
-            st.warning(f"Tie-out gap - {r['Analysis Name']} ({r['Column']}): the locations add up to {r['AAL sum (locations)']:,.0f} but RMS's analysis AAL is "
-                       f"{r['RMS analysis AAL']:,.0f} (difference {r['Difference']:+,.0f}{pct}).")
+            st.warning(f"**Does not match RMS:** {r['Analysis Name']} ({r['Column']}). Locations add up to {r['AAL sum (locations)']:,.0f}, RMS has {r['RMS analysis AAL']:,.0f} ({r['Difference']:+,.0f}{pct}).")
         if summ["gaps"]:
-            st.caption(f"A gap is a flag to look at, not proof of an error. Possible reasons (this tool cannot tell which): locations missing from the output, policy-level terms "
-                       f"that RMS does not allocate to locations (more likely in a gross perspective), or a different event set or currency. The tolerance is {res['tol']:g}%.")
+            more.append(f"A gap over {res['tol']:g}% is something to look at, not proof of an error. Locations may be missing from the output, or policy terms are not shared out to locations.")
         if summ["not_checked"]:
-            st.caption(f"{summ['not_checked']} analysis(es) could not be checked - the reason is in the Tie-out table.")
-        with st.expander("Tie-out against RMS's own AAL", expanded=bool(summ["gaps"])):
-            C.dataframe(_fmt(ties, money=("AAL sum (locations)", "RMS analysis AAL", "Difference"), pct=("Difference %",)), hide_index=True, **C.STRETCH)
-            st.caption("Each row compares one analysis's location AAL, added up, with RMS's analysis-level AAL for the same perspective. The Excel file has this table on its Tie-out sheet.")
-    with st.expander("Log - one row per analysis and perspective", expanded=bool(len(bad))):
-        C.dataframe(log, hide_index=True, **C.STRETCH)
-    if df.empty:
-        return
+            more.append(f"{summ['not_checked']} analysis(es) could not be checked against RMS. The table says why.")
+    if line:
+        st.caption(" ".join(line))
     totals = res.get("totals")
-    if totals is not None and not totals.empty:
-        with st.expander("Totals by column"):
+
+    def checks() -> None:
+        st.markdown("\n".join(f"- {x}" for x in more))
+        if summ is not None and ties is not None and not ties.empty:
+            st.markdown("**Against RMS's own AAL**")
+            C.dataframe(_fmt(ties, money=("AAL sum (locations)", "RMS analysis AAL", "Difference"), pct=("Difference %",)), hide_index=True, **C.STRETCH)
+        st.markdown("**Log**")
+        C.dataframe(log, hide_index=True, **C.STRETCH)
+
+    if df.empty:
+        checks()
+        return
+    t1, t2, t3, t4 = st.tabs(["Locations", "Totals", "Map", "Checks"])
+    with t1:
+        C.dataframe(df, hide_index=True, height=460, **C.STRETCH)
+        if len(df) > XLSX_MAX_ROWS:
+            st.caption(f"Over {XLSX_MAX_ROWS:,} rows, so there is a CSV but no Excel file.")
+    with t2:
+        if totals is not None and not totals.empty:
             C.dataframe(_fmt(totals, money=("Total AAL", "Largest location AAL")), hide_index=True, **C.STRETCH)
-            st.caption("Each total is the sum of that column over the locations listed." + (f" Only the largest {res['top_n']:,} locations per analysis were read, so these totals are "
-                                                                                         "partial." if res.get("top_n") else "") + " The Excel file has this table on its Totals sheet.")
-    if map_cols and st.checkbox("Show a map of the locations", value=False, key="la_show_map",
-                                help="Off by default: the map sends every location to your browser, which slows a big result."):
-        size_by = st.selectbox("Size the map by", map_cols, key="la_map_col")
-        m = df.copy()
-        vals = pd.to_numeric(m[size_by], errors="coerce").fillna(0)
-        top = float(vals.max() or 1)
-        m["fill_color"] = [[200, 67, 75, 210] if v / top >= 0.5 else [224, 161, 0, 210] if v / top >= 0.15 else [47, 109, 181, 210] for v in vals]
-        m["tip_name"] = m["Location Name"].astype(str) + " " + m["Street Address"].astype(str)
-        C.show_map(m, "Latitude", "Longitude", radius_col=size_by, tooltip="<b>{tip_name}</b><br/>" + size_by + ": {" + size_by + "}",
-                   tooltip_cols=["tip_name", size_by], height=380)
-    C.dataframe(df, hide_index=True, height=360, **C.STRETCH)
-    if len(df) > XLSX_MAX_ROWS:
-        st.caption(f"Excel is skipped above {XLSX_MAX_ROWS:,} rows (it is slow to build); the CSV has every row.")
+        else:
+            st.info("No totals.")
+    with t3:
+        if not map_cols:
+            st.info("There is no AAL to map.")
+        elif st.checkbox("Show the map", value=False, key="la_show_map", help="Sends every location to your browser, which slows a big result."):
+            size_by = st.selectbox("Size the map by", map_cols, key="la_map_col")
+            m = df.copy()
+            vals = pd.to_numeric(m[size_by], errors="coerce").fillna(0)
+            top = float(vals.max() or 1)
+            m["fill_color"] = [[200, 67, 75, 210] if v / top >= 0.5 else [224, 161, 0, 210] if v / top >= 0.15 else [47, 109, 181, 210] for v in vals]
+            m["tip_name"] = m["Location Name"].astype(str) + " " + m["Street Address"].astype(str)
+            C.show_map(m, "Latitude", "Longitude", radius_col=size_by, tooltip="<b>{tip_name}</b><br/>" + size_by + ": {" + size_by + "}",
+                       tooltip_cols=["tip_name", size_by], height=460)
+    with t4:
+        checks()
     C.downloads("Location AAL", f"{len(df)}_locations", res["files"], {"analyses": res["ids"], "perspectives": res["persps"], "locations": len(df), "join": res.get("join"),
                                                                        "tie_out": summ}, key="la_dl")
 

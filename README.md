@@ -2,21 +2,21 @@
 
 One Streamlit workspace for the RMS / Moody's Intelligent Risk Platform jobs that were run from Excel macros and Python scripts.
 
-| Screen | What it does |
-|---|---|
-| 1 Geocoder | Address -> coordinates (or the reverse) with a precision-coloured map. |
-| 2 Hazards | **30 Location Intelligence layers** for the US, Canada and the Caribbean: hazards, risk scores and loss costs. Quick picks, any layer by name, and a request count before anything is sent. |
-| 3 Import | Drop the LOC + ACC CSVs; creates the EDM, imports, verifies counts, optional geocode / hazard, import report. |
-| 4 EDMs and analyses | Searchable lists, newest created first, downloads in your macro / script layouts. |
-| 5 Bulk delete | Analyses or EDMs by name and / or ID, with protection, typed confirmation and read-back. |
-| 6 Losses | One choice of analyses, ten views. **AAL by location**: address, TIV and an AAL column per peril and perspective (join on Location ID or Location Number; optional map). **Hexagon map**: AAL, TIV and loss rate on Uber H3 hexagons, and accumulation within a radius. **AAL by policy / account**: policy number(s), blanket premium, TIV and AAL per account number. **PML by account**: what each account adds to the portfolio's loss at **any return period you type**. **TVaR by policy**: the same for the average loss beyond it, per policy. **Dynamic layer**: type any layer (`15m xs 10m`) and get one account's losses to it. **EP by state**, **Rate adequacy**, **Data quality** and **Change**: see below. |
-| 7 Results | EP curves, statistics, RDS events and top 10 locations by perspective. |
-| 8 PLT, ELT, Remetica | The logic of `Get PLT.py`, plus the optional ELT, AAL and settings. |
-| 9 Saved files | Everything saved with "Save a copy on the server". |
-| 10 Running Analysis | **Start the perils for an EDM or portfolio in RMS**, with the EDM's treaties, and group them afterwards if you want. See below. |
-| 11 Exposure report | One **analysis ID or EDM** in, a three-page report out: TIV, locations, accounts, premium, AAL, EP by peril, states, construction, occupancy, largest accounts and locations. HTML (print to PDF) and Excel. |
+| Group | Screen | What it does |
+|---|---|---|
+| Data | Geocoder | Address -> coordinates (or the reverse) with a precision-coloured map. |
+|  | Hazards | **30 Location Intelligence layers** for the US, Canada and the Caribbean: hazards, risk scores and loss costs. Quick picks, any layer by name, and a request count before anything is sent. |
+|  | Import | Drop the LOC + ACC CSVs; creates the EDM, imports, verifies counts, optional geocode / hazard, import report. |
+|  | EDMs and analyses | Searchable lists, newest created first, downloads in your macro / script layouts. |
+|  | Bulk delete | Analyses or EDMs by name and / or ID, with protection, typed confirmation and read-back. |
+| Run | Running Analysis | **Start the perils for an EDM or portfolio in RMS**, with the EDM's treaties, and group them afterwards if you want. See below. |
+| Losses | Losses | One choice of analyses, ten views. **AAL by location**: address, TIV and an AAL column per peril and perspective (join on Location ID or Location Number; optional map). **Hexagon map**: AAL, TIV and loss rate on Uber H3 hexagons, and accumulation within a radius. **AAL by policy / account**: policy number(s), blanket premium, TIV and AAL per account number. **PML by account**: what each account adds to the portfolio's loss at **any return period you type**. **TVaR by policy**: the same for the average loss beyond it, per policy. **Dynamic layer**: type any layer (`15m xs 10m`) and get one account's losses to it. **EP by state**, **Rate adequacy**, **Data quality** and **Change**: see below. |
+|  | Results | EP curves, statistics, RDS events and top 10 locations by perspective. |
+|  | Exposure report | One **analysis ID or EDM** in, a three-page report out: TIV, locations, accounts, premium, AAL, EP by peril, states, construction, occupancy, largest accounts and locations. HTML (print to PDF) and Excel. |
+| Files | PLT, ELT, Remetica | The logic of `Get PLT.py`, plus the optional ELT, AAL and settings. |
+|  | Saved files | Everything saved with "Save a copy on the server". |
 
-## Running Analysis (screen 10)
+## Running Analysis
 Choose an EDM, choose the whole EDM or some portfolios, press **Work out the plan**, check the table of ticks, then **Run**.
 * **Perils are ticked for you** from the EDM's policies (what each policy covers). If the policies say nothing, the perils of earlier analyses in that EDM are used. Unreadable policy values are shown, never ignored.
 * **What runs:** terrorism, wildfire, winterstorm, hurricane (wind + surge), flood and tornado / severe convective storm on the main portfolios; **earthquake as fire-following only (EQFF) on the `_FF` portfolios**; **storm surge only (SS) on the `_SS` portfolios** - exactly as your AnalysisSettings.xlsx shows.
@@ -24,10 +24,10 @@ Choose an EDM, choose the whole EDM or some portfolios, press **Work out the pla
 * **Treaties:** every valid treaty in the EDM is applied to every analysis (tick box, on by default).
 * **Group (option, off by default):** when the analyses are done they are grouped into an All Perils analysis, per layer (a layer's `_FF` and `_SS` portfolios join its group) or per portfolio. Named `<EDM>: PORTFOLIO: <layer>`, like your existing groups.
 * **Safe by design:** nothing is sent until you tick the confirmation. A run is saved after every step, so you can close the page and reopen it under "Earlier runs". An analysis RMS accepted is never started a second time, and a refused one can be retried on its own. Analyses that already exist are left unticked.
-* The analyses it starts are found again by the job id RMS stamps on them, and their IDs are listed ready to paste into screens 6, 7 and 8.
+* The analyses it starts are found again by the job id RMS stamps on them, and their IDs are listed ready to paste into Losses, Results, or PLT, ELT, Remetica.
 * Optional Vars: `GROUPING_API_KEY` and `GROUPING_RESOURCE_GROUP_ID` (otherwise the Risk Data key is offered to the Grouping API).
 
-## Location Intelligence layers (screen 2)
+## Location Intelligence layers (Hazards)
 Tick layers in the table, or use **Quick pick** (all risk scores, all loss costs, one peril, all Canada, ...). Every layer is one call, `POST /li/<layer>/<version>`.
 * **Layers**: earthquake, windstorm / hurricane, severe convective storm, winterstorm and wildfire (US risk score + loss cost each), the US wildfire supplemental hazard, flood (depth, FEMA zone, flood score), building attributes (ESDB), CRESTA, the Canada set (MMI, wildfire hazard, and earthquake / convective storm / winterstorm risk score + loss cost), and the Caribbean earthquake and windstorm risk score + loss cost.
 * **Any other layer**: type its code (for example `us_ws_loss_cost/25.0`) under "Another layer". The type (hazard / risk score / loss cost) is read from the name.
@@ -36,11 +36,13 @@ Tick layers in the table, or use **Quick pick** (all risk scores, all loss costs
 * Risk score and loss cost layers use construction, occupancy, year built, stories and the building / contents / BI values if you map those columns (otherwise RMS applies its defaults).
 
 ## Look and speed
+* **Menu:** one row in four groups, Data, Run, Losses and Files. The groups are `MENU` in `rmsc/ui/style.py`; a new screen is one line there.
+* **Results:** one line of notes at most above a table. The rest, the match to RMS and the log are on its **Checks** tab. Real problems still show as a warning.
 * **Look:** one stylesheet, `rmsc/ui/style.py`: colours and shapes at the top, movement at the bottom. Movement is off for anyone whose computer asks for reduced motion.
 * **Several analyses are read at the same time** (three at once), and share what they read: an EDM's accounts, policies and locations are read once per press of a button. Connections stay open between clicks; API keys go with each request, never with the connection.
 * **Excel files** of big tables are written about nine times faster. A character Excel cannot hold (one in an address, say) no longer stops a download.
 
-## Dynamic layer (screen 6)
+## Dynamic layer (Losses)
 Read one account's **ground-up losses event by event** once, then type the **limit, attachment and line size** (100% unless you change it). The app applies them itself, so a change needs no new RMS run.
 * **Amounts are typed:** `10M`, `250K`, `1.5bn` or `10,000,000`. The box then shows the full number. A small number without a letter (`15`) is asked about, not guessed at.
 * **Optional:** an annual limit, the premium, and more layers to compare, one per line: `15m xs 10m`, `25m primary`, `7.5m po 15m xs 10m`, plus any of `40%` (your line), `ded 2.5m` (per event, whole account), `agg 15m` (most it pays in a year) and `prem 400k` (for your line). A number without a unit means millions. The table repeats each layer as it was understood.
@@ -52,11 +54,11 @@ Read one account's **ground-up losses event by event** once, then type the **lim
 * **Not included** (one line on the screen, in full on the Checks tab and in the Excel file): terms you did not type, yearly sublimits, maximum deductibles, waiting periods, flood-zone or county sublimits, reinsurance, perils you did not pick, expenses and non-cat losses.
 * **Needs** an analysis run with an output profile that saves event losses by policy or account (as for PML by account). The event losses are checked against RMS's own location AAL for the account.
 
-## AAL by location: the join (screen 6)
+## AAL by location: the join (Losses)
 * **Location ID** (default): RMS's own ID.
 * **Location Number**: the number from your location file. Use it when the analyses were run on a copy of the EDM (so the Location IDs differ), or to line up analyses from different EDMs in one table. A Location Number is only unique inside one account, so a number used more than once is never guessed at: those rows are kept apart and counted in the log.
 
-## AAL by policy / account (screen 6)
+## AAL by policy / account (Losses)
 The location AAL added up by account, with the account number, policy number(s) and blanket premium (`blanketPremium`, your BLANPREAMT) read from the EDM.
 * **Premium over perils:** RMS holds one policy record per peril. The premium is added up if it is split by peril and counted once if the full amount is repeated on each. "Automatic" compares the amounts and says which it used. Layers of one peril are always added.
 * **Left blank, never guessed:** when the policy list cannot be read in full, or an account's policies are in several currencies.
@@ -66,7 +68,7 @@ The location AAL added up by account, with the account number, policy number(s) 
 * **What can I get by policy?** checks whether the picked analyses hold statistics, PML curves and event losses by policy, account or location (this depends on the output profile they were run with), and says what could be built: standalone PML, TVaR, contribution to the 250.
 * Policies come from the standard `/policies` list; HD step policies are a separate RMS list and are not read.
 
-## PML by account (screen 6)
+## PML by account (Losses)
 Finds the events or simulated years that make up the portfolio's 1-in-250 (or any return period from 2 to 10,000 years), then each account's loss in exactly those. The shares add up to the portfolio's figure; standalone PMLs do not.
 * **Needs event losses by account or policy**, which only exist if the analysis's output profile saved them. If not, the screen says so.
 * **Contribution to 1-in-250** uses a band around it (the 200 to 333 year losses for 250), because one event alone would be a lottery. **Contribution to TVaR** uses everything beyond it.
@@ -74,23 +76,23 @@ Finds the events or simulated years that make up the portfolio's 1-in-250 (or an
 * **Checked** against RMS's own EP curve, with a warning beyond 2% (5% when the return period lies between two points of that curve). The part of the 1-in-250 the accounts read do not explain is shown.
 * GU and GR only, one peril at a time.
 
-## TVaR by policy (screen 6)
+## TVaR by policy (Losses)
 One row per policy record: its **contribution to the portfolio's TVaR** (these add up), its **own TVaR** (standalone; these do not), the diversification between the two, AAL, premium and limit. Built and checked like PML by account.
 * Where RMS holds event losses only by account, the account has one row with its policy numbers. A loss is never split by premium or limit.
 * The premium is the policy record's own. If the full premium is repeated on every peril, the "% of premium" is too low for each peril.
 
-## EP by state, rate adequacy, data quality, change (screen 6)
+## EP by state, rate adequacy, data quality, change (Losses)
 * **EP by state** reads RMS's "portfolio by state" curves (Risk Modeler exposure type 7962). They exist only if the output profile includes the **Admin1** output level for EP. AAL and TIV by state come from the locations and are always shown. State PMLs do not add up.
 * **Rate adequacy**: technical premium = AAL x (1 + volatility load) / (1 - expenses - other losses - margin). The loads on the screen are examples; set your own. It warns when the accounts have policies for a peril that was not picked.
 * **Data quality**: the share of the AAL on a coarse geocode (postcode or worse) or unknown construction, occupancy, year built or stories, and the locations to fix first.
 * **Change**: AAL before, lost accounts, new accounts, exposure (TIV), risk and rate, AAL after. The steps add up. It warns when the model version, model profile or currency differs between the two sides.
 
-## Exposure report (screen 11)
+## Exposure report
 * Covers one portfolio. An EDM can hold the same accounts again in `_FF` / `_SS` portfolios, so the whole EDM is not added up. If RMS does not list a portfolio's accounts, the ones with a loss are used and the Notes say so.
 * From an analysis ID it adds the newest analysis of each other peril on the same portfolio (tick box). AAL is added over perils; PMLs are not.
 * **95% range** (HD): the noise from a limited number of simulated years. It does not cover errors in the data or the model.
 
-## Hexagon map and accumulation (screen 6)
+## Hexagon map and accumulation (Losses)
 Taken from the EDW exposure dashboard in rms-cleansing: the same H3 sizes and the same circle rule, so hexagon ids can be joined between the two. Needs the `h3` package (in requirements.txt). Shows the locations that have an AAL row in the picked analyses.
 
 ## API keys

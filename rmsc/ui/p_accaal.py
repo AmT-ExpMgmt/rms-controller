@@ -74,7 +74,7 @@ def render(conn: C.Conn, ids: Optional[list] = None) -> None:
     if not persps:
         st.info("Choose at least one perspective.")
         return
-    st.caption(f"{len(ids)} analysis(es) x {len(persps)} perspective(s). Grouped (All Perils) analyses have no location-level results and are skipped.")
+    st.caption("Grouped analyses are skipped.")
     g1, g2, g3, _ = st.columns([1.3, 1.8, 2.0, 2])
     go = g1.button("Get AAL by account", type="primary", key="aa_go")
     test = g2.button("Test accounts and premium (quick)", key="aa_test", help="Reads a few accounts and policies from the first analysis's EDM and shows what RMS sends.")
@@ -147,40 +147,56 @@ def _show_results() -> None:
             (total or "Total AAL", f"{df[total].sum():,.0f}" if total and len(aal_ccys) < 2 else "-", "several currencies" if len(aal_ccys) > 1 else " ".join(aal_ccys), "#1F4A75"),
             ("Tie-out", "off" if summ is None else f"{summ['ties']} of {summ['checked']}", "not requested" if summ is None else "tie to RMS" + (f", {summ['gaps']} gap(s)" if summ["gaps"] else ""),
              "#8A94A6" if summ is None else RED if summ["gaps"] else GREEN if summ["checked"] else AMBER),
-            ("Problems", f"{len(bad):,}", f"see the log below, {res['seconds']:.0f} s", RED if len(bad) else GREEN)])
+            ("Problems", f"{len(bad):,}", "see Checks" if len(bad) else "none found", RED if len(bad) else GREEN)])
+    more = ["Accounts with no AAL in these analyses are not listed."] + ([f"Loss rate is AAL / TIV in {res['rate']}."] if res["rate"] else [])
     for e in res["edms"]:
         if e["Premium problem"]:
-            st.warning(f"{e['EDM Name']}: the blanket premium is left blank - {e['Premium problem']}.")
+            st.warning(f"**No premium for {e['EDM Name']}:** {e['Premium problem']}.")
         elif e["Premium"]:
-            (st.warning if e["Look"] else st.caption)(f"{e['EDM Name']}: blanket premium {e['Premium']}.")
+            if e["Look"]:
+                st.warning(f"**Check the premium, {e['EDM Name']}:** {e['Premium']}.")
+            else:
+                more.append(f"Blanket premium, {e['EDM Name']}: {e['Premium']}.")
         else:
-            st.warning(f"{e['EDM Name']}: none of these accounts has a policy in RMS, so there is no premium.")
+            st.warning(f"**No premium for {e['EDM Name']}:** these accounts have no policy in RMS.")
         if e["Account problem"]:
-            st.warning(f"{e['EDM Name']}: some account numbers may be missing - {e['Account problem']}.")
+            st.warning(f"**Account numbers may be missing for {e['EDM Name']}:** {e['Account problem']}.")
     if res["unmatched"]:
-        st.warning(f"{res['unmatched']:,} location(s) with an AAL could not be matched to an account. They are on their own row so that the total still adds up.")
+        st.warning(f"**{res['unmatched']:,} location(s) have no account.** They are on their own row, so the total still adds up.")
     apart = int(df["Note"].str.contains("kept apart").sum())
     if apart:
-        st.warning(f"{apart:,} rows share an account number but were kept apart, because adding them could count the same loss twice. The Note column says why; the premium at the top counts each of them.")
+        st.warning(f"**{apart:,} rows share an account number** and were kept apart, so no loss is counted twice. The premium above counts each of them. See the Note column.")
     if int(log.get("Overwritten cells", pd.Series([0])).fillna(0).sum()):
-        st.warning("Two of the analyses fill the same column for the same locations; the later one replaced the earlier. The log says which.")
+        st.warning("**Two analyses fill the same column.** Where they overlap, the later one was kept. See Checks.")
     if res["other_currency"]:
-        st.warning(f"{res['other_currency']:,} row(s) have a premium in another currency than the AAL, so their AAL % of premium is blank.")
+        st.warning(f"**{res['other_currency']:,} row(s) have a premium in another currency,** so their AAL % of premium is blank.")
     if len(bad):
-        st.warning("Some analyses were skipped or returned no location AAL. The log says why.")
-    if not df.empty:
-        st.caption("AAL % of premium compares the perils you picked with the premium for ALL the account's policies, so pick every peril before reading it as a loss ratio. "
-                   "Accounts with no AAL row in these analyses are not listed." + (f" Loss rate = AAL / TIV in {res['rate']}." if res["rate"] else ""))
-        C.dataframe(df, hide_index=True, height=420, column_config=_columns(df), **C.STRETCH)
-        C.downloads("Account AAL", f"{len(df)}_accounts", res["files"], {"analyses": res["ids"], "perspectives": res["persps"], "accounts": len(df), "tie_out": summ}, key="aa_dl")
-    if not res["totals"].empty:
-        with st.expander("Totals by column"):
-            C.dataframe(_fmt(res["totals"]), hide_index=True, **C.STRETCH)
-    if len(pol):
-        with st.expander(f"Policies - {len(pol):,} records with their own premium"):
-            C.dataframe(_fmt(pol), hide_index=True, **C.STRETCH)
-    if summ is not None and not res["ties"].empty:
-        with st.expander("Tie-out against RMS's own AAL", expanded=bool(summ["gaps"])):
+        st.warning("**Some analyses gave no location AAL.** See Checks.")
+
+    def checks() -> None:
+        st.markdown("\n".join(f"- {x}" for x in more))
+        if summ is not None and not res["ties"].empty:
+            st.markdown("**Against RMS's own AAL**")
             C.dataframe(_fmt(res["ties"]), hide_index=True, **C.STRETCH)
-    with st.expander("Log - one row per analysis and perspective", expanded=bool(len(bad))):
+        st.markdown("**Log**")
         C.dataframe(log, hide_index=True, **C.STRETCH)
+
+    if df.empty:
+        checks()
+        return
+    t1, t2, t3, t4 = st.tabs(["Accounts", "Totals", "Policies", "Checks"])
+    with t1:
+        C.dataframe(df, hide_index=True, height=460, column_config=_columns(df), **C.STRETCH)
+    with t2:
+        if res["totals"].empty:
+            st.info("No totals.")
+        else:
+            C.dataframe(_fmt(res["totals"]), hide_index=True, **C.STRETCH)
+    with t3:
+        if len(pol):
+            C.dataframe(_fmt(pol), hide_index=True, height=460, **C.STRETCH)
+        else:
+            st.info("RMS has no policies for these accounts.")
+    with t4:
+        checks()
+    C.downloads("Account AAL", f"{len(df)}_accounts", res["files"], {"analyses": res["ids"], "perspectives": res["persps"], "accounts": len(df), "tie_out": summ}, key="aa_dl")

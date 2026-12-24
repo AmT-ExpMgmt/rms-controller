@@ -339,7 +339,7 @@ def _results(state: dict) -> None:
         st.markdown("**Groups**")
         C.dataframe(rep["Groups"], hide_index=True, **C.STRETCH)
     if ids:
-        st.markdown("**Analysis IDs from this run** - paste them into the analysis box on screens 6, 7 and 8:")
+        st.markdown("**Analysis IDs from this run** - paste them into the analysis box on Losses, Results, or PLT, ELT, Remetica:")
         st.code(", ".join(ids), language=None)
     stamp = exports.stamp()
     files = {f"running_analysis_{stamp}.xlsx": exports.xlsx_bytes(rep), f"running_analysis_{stamp}.csv": exports.csv_bytes(rep["Analyses"]),

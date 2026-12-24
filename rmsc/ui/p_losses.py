@@ -1,4 +1,4 @@
-"""6 - Losses: every view of the same losses, on one screen with one choice of analyses."""
+"""Losses: every view of the same losses, on one screen with one choice of analyses."""
 from __future__ import annotations
 
 from functools import partial
