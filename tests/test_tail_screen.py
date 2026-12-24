@@ -106,12 +106,23 @@ def test_dynamic_layer_view():
     at.text_input(key="ly_acc").set_value("ACC10").run()
     at.button(key="ly_go").click().run()
     assert not at.exception, at.exception[0].value
-    assert not at.error and at.text_area(key="ly_text").value == "15m xs 10m"
-    calls = at.session_state["ly_loaded"]
-    at.text_area(key="ly_text").set_value("30k xs 10k\n20k xs 0 50% prem 900\nnonsense").run()                  # no button: it recalculates by itself
-    assert not at.exception, at.exception[0].value
-    tables = [d.value for d in at.dataframe if "Average loss" in d.value.columns]
-    assert tables[0]["Layer"].tolist() == ["30k xs 10k", "20k xs 0, 50% share"] and (tables[0]["Average loss"] > 0).all()
-    assert "nonsense" in at.error[0].value and at.session_state["ly_loaded"] is calls
+    assert not at.error and [at.number_input(key=k).value for k in ("ly_lim", "ly_att", "ly_line")] == [15, 10, 100]
+    calls, table = at.session_state["ly_loaded"], lambda: next(d.value for d in at.dataframe if "Average loss" in d.value.columns)
+    missing = lambda: next(w.value for w in at.warning if "Not included" in w.value)                     # noqa: E731
+    assert table()["Layer"].tolist() == ["15m xs 10m"] and "likely to be too high" in missing() and "only Flood" in missing()
+    for k, v in (("ly_lim", .03), ("ly_att", .01)):
+        at.number_input(key=k).set_value(v).run()                                # no button: it recalculates by itself
+    full = table()["Average loss"].iloc[0]
+    at.number_input(key="ly_line").set_value(40.0).run()
+    assert not at.exception and table()["Layer"].iloc[0] == "30k xs 10k, 40% line" and 0 < table()["Average loss"].iloc[0] < .41 * full
+    at.text_area(key="ly_text").set_value("20k xs 0 50% prem 900\nnonsense").run()
+    assert table()["Layer"].tolist() == ["30k xs 10k, 40% line", "20k xs 0, 50% line"] and "nonsense" in at.error[0].value
+    at.number_input(key="ly_ded").set_value(.005).run()
+    assert "only the one amount you typed" in missing() and at.session_state["ly_loaded"] is calls
+    at.number_input(key="ly_lim").set_value(0.0).run()                           # the second layer is still shown, the empty box is pointed out
+    assert not at.exception and any("limit of more than 0" in e.value for e in at.error)
     at.text_input(key="ly_acc").set_value("ACC20").run()
     assert any("still account ACC10" in w.value for w in at.warning)
+    at.selectbox(key="ly_start").set_value("Gross (GR): only if RMS has no layer on the account").run()
+    at.button(key="ly_go").click().run()
+    assert not at.exception and any("layer on top of a layer" in w.value for w in at.warning)

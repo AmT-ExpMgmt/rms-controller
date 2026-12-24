@@ -138,3 +138,11 @@ def test_fire_following_joins_its_earthquake():
     assert len(g3) == 3 and "2 main analyses" in n3[0] and len({x["name"] for x in g3}) == 3
     _, n4 = Y.group([read("1", "", eq), read("2", "FF", ff.assign(eventId=99))])
     assert "same event set" in n4[0]
+
+
+def test_the_boxes_on_the_screen():
+    assert Y.typed(15, 10, 100) == (Y.Layer(15e6, 10e6), "") and Y.typed(2.5, 0, 12.5, .5, 5, 4e5) == (Y.Layer(2.5e6, 0, .125, 5e5, 5e6, 4e5), "")
+    assert all(Y.typed(*x)[0] is None and Y.typed(*x)[1] for x in ((0, 10, 100), (15, 10, 0), (15, 10, 100, 0, 5)))
+    m = Y.HdLosses(T.tidy_plt(make_plt()["10"]), 1 / N)
+    full, part = (m.layer(Y.typed(.03, .01, x)[0]) for x in (100, 40))
+    assert part["aal"] == pytest.approx(.4 * full["aal"]) and part["oep"][250] == pytest.approx(.4 * full["oep"][250]) and part["attach"] == full["attach"]

@@ -36,12 +36,12 @@ Tick layers in the table, or use **Quick pick** (all risk scores, all loss costs
 * Risk score and loss cost layers use construction, occupancy, year built, stories and the building / contents / BI values if you map those columns (otherwise RMS applies its defaults).
 
 ## Dynamic layer (screen 6)
-Read one account's **ground-up losses event by event** once, then type layers, one per line. The app applies them itself, so a change needs no new RMS run.
-* **What you can type:** `15m xs 10m`, `25m primary`, `7.5m po 15m xs 10m`, plus any of `40%` (your share), `ded 2.5m` (per event, whole account), `agg 15m` (most it pays in a year) and `prem 400k` (for your share). A number without a unit means millions. The table repeats each layer as it was understood.
+Read one account's **ground-up losses event by event** once, then type the **limit, attachment and line size** (100% unless you change it). The app applies them itself, so a change needs no new RMS run.
+* **Optional:** a deductible, an annual limit, the premium, and more layers to compare, one per line: `15m xs 10m`, `25m primary`, `7.5m po 15m xs 10m`, plus any of `40%` (your line), `ded 2.5m` (per event, whole account), `agg 15m` (most it pays in a year) and `prem 400k` (for your line). A number without a unit means millions. The table repeats each layer as it was understood.
 * **What you get:** average loss, rate on line, volatility, how often the layer is hit and used up, losses at 25 to 1,000 years, loss ratio, the curve, and the events that cost most.
 * **DLM** uses each event's whole loss distribution, not just its mean, because an event that averages 9m still reaches a 10m excess some of the time. **HD** uses the simulated losses as they are.
 * **Fire following and storm surge** are added to their earthquake or windstorm event by event before the layer. Other perils are layered on their own; only the average losses add up.
-* **Ground up has no deductibles in it.** `ded` is one amount for the whole account. For site deductibles, hold the account in RMS with its deductibles but no layer, and start from Gross.
+* **Not included** (the screen says so above the figures): site and percentage deductibles, sublimits, reinsurance, perils you did not pick, expenses and non-cat losses. The deductible box is one amount for the whole account. For site deductibles, hold the account in RMS with its deductibles but no layer, and start from Gross.
 * **Needs** an analysis run with an output profile that saves event losses by policy or account (as for PML by account). The event losses are checked against RMS's own location AAL for the account.
 
 ## AAL by location: the join (screen 6)

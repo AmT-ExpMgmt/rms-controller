@@ -50,7 +50,7 @@ class Layer:
 
     @property
     def name(self) -> str:
-        return (f"{short(self.limit)} xs {short(self.excess)}" + (f", {self.share * 100:g}% share" if self.share != 1 else "") + (f", ded {short(self.deductible)}" if self.deductible else "")
+        return (f"{short(self.limit)} xs {short(self.excess)}" + (f", {self.share * 100:g}% line" if self.share != 1 else "") + (f", ded {short(self.deductible)}" if self.deductible else "")
                 + (f", agg {short(self.annual)}" if self.annual else ""))
 
 
@@ -112,6 +112,18 @@ def parse_layer(text: str) -> Layer:
     if found.get("annual") is not None and found["annual"] < limit:
         raise ValueError("the annual limit is smaller than the limit for one event")
     return Layer(limit, excess, share, found.get("deductible", 0.0), found.get("annual"), found.get("premium") or None)
+
+
+def typed(limit_m: float, attach_m: float, line_pct: float, ded_m: float = 0, annual_m: float = 0, premium: float = 0) -> tuple:
+    """The boxes on the screen (millions and %) -> (Layer or None, what is wrong)."""
+    limit, annual = round(limit_m * 1e6, 2), round(annual_m * 1e6, 2)
+    if limit <= 0:
+        return None, "Type a limit of more than 0."
+    if not 0 < line_pct <= 100:
+        return None, "The line size must be more than 0% and at most 100%."
+    if annual and annual < limit:
+        return None, "The annual limit is smaller than the limit for one event."
+    return Layer(limit, round(attach_m * 1e6, 2), line_pct / 100, round(ded_m * 1e6, 2), annual or None, premium or None), ""
 
 
 def parse_layers(text: str) -> tuple:
