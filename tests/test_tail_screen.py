@@ -1,4 +1,4 @@
-"""The Losses screen (its three views share one picker) with the real analyses picker."""
+"""The Losses screen (its four views share one picker) with the real analyses picker."""
 from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
@@ -54,7 +54,7 @@ def test_any_return_period():
     assert "Contribution to 1-in-175" in r["df"].columns and not r["problem"]
 
 
-def test_all_three_views_use_the_same_pick():
+def test_all_views_use_the_same_pick():
     at = go("policy")
     for view, button, key in (("AAL by location", "la_go", "la_result"), ("AAL by policy / account", "aa_go", "aa_result")):
         at.radio(key="ls_view").set_value(view).run()
@@ -63,3 +63,12 @@ def test_all_three_views_use_the_same_pick():
         assert len(at.session_state[key]["df"]) == 3
     at.radio(key="ls_view").set_value("PML by account").run()                    # the earlier result is still there
     assert not at.exception and at.session_state["td_result"]["res"][0]["read"] == 3
+
+
+def test_tvar_by_policy_view():
+    at = go("policy")
+    at.radio(key="ls_view").set_value("TVaR by policy").run()
+    at.number_input(key="tv_rp").set_value(200).run()
+    at.button(key="tv_go").click().run()
+    assert not at.exception, at.exception[0].value
+    assert "Contribution to TVaR 200" in at.session_state["tv_result"]["res"][0]["df"].columns and at.session_state["td_result"]["rp"] == 250

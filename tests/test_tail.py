@@ -198,3 +198,73 @@ def test_any_return_period_and_its_limits():
     assert any("simulated years lie beyond" in n for n in big["notes"]) and "between" in drivers("account", rp=1)["problem"]
     d = drivers("account", "DLM", rp=137)
     assert d["df"][T.labels(137)["pml%"]].sum() == pytest.approx(100)
+
+
+def two_layers(http_mode, engine="HD"):
+    """Account 10 has two layers (policies 15 and 16: 70 / 30 of its loss) and a policy for another peril (17)."""
+
+    class Layers(Fake):
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            self.edms["1"]["policies"] += [pol(16, 10, "P10-XS", "FL", 20), pol(17, 10, "P10-EQ", "EQ", 9)]
+
+        def get(self, url, key, **kw):
+            q = parse_qs(urlparse(url).query)
+            rid, table = q.get("exposureResourceId", [""])[0], urlparse(url).path.split("/")[-1]
+            if table in ("elt", "plt") and q.get("exposureResourceType") == ["POLICY"]:
+                cut = {"15": 0.7, "16": 0.3}
+                if http_mode == "policy" and rid in cut:
+                    d = self.rows["10"].assign(positionValue=lambda x: x["positionValue"] * cut[rid], exposureResourceType="POLICY")
+                    o, n = int(q["offset"][0]), int(q["limit"][0])
+                    return Resp(200, json.dumps(d.iloc[o:o + n].to_dict("records")), {})
+                if http_mode == "policy" and rid == "17":
+                    return Resp(200, "[]", {})
+                if http_mode == "policy_acc" and rid in ACCS:
+                    d = self.rows[rid]
+                    ids = {"10": (15, 16)}.get(rid, (int(rid) + 5,))
+                    both = pd.concat([d.assign(positionValue=d["positionValue"] * (cut[str(i)] if len(ids) > 1 else 1), exposureResourceId=i) for i in ids])
+                    o, n = int(q["offset"][0]), int(q["limit"][0])
+                    return Resp(200, json.dumps(both.iloc[o:o + n].assign(exposureResourceType="POLICY").to_dict("records")), {})
+            return super().get(url, key, **kw)
+    LOCATIONS.forget()
+    rows = make_plt()
+    pf = pd.concat(rows.values()).groupby(["periodId", "eventId"], as_index=False)["positionValue"].sum().assign(simulationPeriods=N)
+    right = T.HdTail(T.tidy_plt(pf), 250, "OEP", N).pml
+    return T.tail_drivers(RiskData(Layers(rows, pf, engine, http_mode, right), "h", "k" * 20, "rg"), "1", by="policy")
+
+
+@pytest.mark.parametrize("mode", ["policy", "policy_acc"])
+def test_tvar_by_policy_splits_layers(mode):
+    r = two_layers(mode)
+    lb, d = T.labels(250), r["df"]
+    assert not r["problem"] and not r["notes"] and sorted(d["Policy Number"]) == ["P10", "P10-XS", "P20", "P30"]
+    p = d.set_index("Policy Number")
+    assert p.loc["P10", lb["tvar"]] / p.loc["P10-XS", lb["tvar"]] == pytest.approx(7 / 3) and p.loc["P10-XS", "Blanket Premium"] == 20
+    assert d[lb["tvar%"]].sum() == pytest.approx(100) and d["% of AAL"].sum() == pytest.approx(100) and d[lb["alone_tvar"]].sum() > r["tvar"]
+    assert (d[lb["div"]] >= -1e-6).all()
+
+
+@pytest.mark.parametrize("engine", ["HD", "DLM"])
+def test_by_policy_when_only_accounts_are_held(engine):
+    r = drivers("account", engine, by="policy")
+    assert "did not say which policy" in r["notes"][0] and r["df"]["Note"].str.startswith("Whole account").all() and r["df"]["Policy Number"].tolist()[0] == "P10"
+    assert r["covered_tvar"] == pytest.approx(100)
+
+
+def test_policy_failure_is_blank_and_account_view_is_unchanged():
+    r = drivers("account", fail="20", by="policy")
+    row = r["df"].set_index("Account Number").loc["ACC20"]
+    assert pd.isna(row[T.labels(250)["tvar"]]) and row["Note"].startswith("Not read") and r["df"]["Rank"].tolist() == [1, 2, 3]
+
+
+def test_standalone_tvar():
+    e = pd.DataFrame({"eventId": [1], "rate": [0.001], "mean": [1000.0], "sd": 0.0, "exposed": 1e4})
+    t = T.DlmTail.__new__(T.DlmTail)
+    t.rp = 250
+    assert t._alone(e)[0] == 0 and t._alone(e)[1] == pytest.approx(250, rel=0.01)        # a loss of 1,000 once in 1,000 years: a quarter of the worst 1-in-250
+    rows = make_plt()
+    h = T.HdTail(T.tidy_plt(rows["10"]), 250, "OEP", N)
+    assert h.share(rows["10"])["alone_tvar"] == pytest.approx(h.tvar) and h.share(rows["10"])["aal"] == pytest.approx(h.aal)
+    _r, pf = make_elt()
+    d = T.DlmTail(pf, 250)
+    assert d.share(pf.rename(columns={"mean": "positionValue", "sd": "stdDevC", "exposed": "expValue"}))["alone_tvar"] == pytest.approx(d.tvar)

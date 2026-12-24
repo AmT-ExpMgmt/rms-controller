@@ -12,6 +12,10 @@ DLM (ELT).  RMS's own form: each event's loss is a beta distribution (mean, sdI 
             250 on average can still exceed it. The part of each event that lies in the tail is shared over the accounts in proportion to their mean loss in that event.
             Occurrence (OEP) only: the aggregate curve needs a simulation.
 
+BY POLICY.  The same sums on each policy's own event losses, when RMS holds them by policy: an account's policies add up to the account. If RMS only holds them by
+account, the account's row is shown with its policy numbers - the loss is never split by premium or limit. A policy's own TVaR (standalone) comes from its own worst
+events, so own TVaRs add up to more than the portfolio's; the difference is the diversification.
+
 CHECKS, because a wrong answer here looks just like a right one:
     * the 250 worked out here is compared with RMS's own EP curve;
     * the account reads must differ between accounts and must not be the portfolio's (see levels.py), or the route is not used;
@@ -38,6 +42,7 @@ TIE_PCT, TIE_BETWEEN_PCT, OVER_PCT = 2.0, 5.0, 2.0                # between two 
 MIN_RP, MAX_RP, FEW_YEARS = 2, 10_000, 20
 PAGE, MAX_ACCOUNT_ROWS, MAX_PORTFOLIO_ROWS = 1000, 1_000_000, 5_000_000
 RESULT_COLUMNS = ["Rank", "Account Number", "Account Name"]
+POLICY_TAG = "_policy"
 
 
 # ---------------------------------------------------------------------------------------------- the beta distribution (numpy only)
@@ -174,13 +179,22 @@ class DlmTail:
         self.aal, self.size = float((cv.rate * cv.mean).sum()), f"{int((cv.rate * cv.above(self.pml) > 0).sum()):,} events can exceed it"
         self.rates = pd.Series(cv.rate, index=ids)
 
+    def _alone(self, own: pd.DataFrame) -> tuple:
+        """-> (its own loss at the return period, its own TVaR). When it has a loss less often than the return period, the TVaR counts the loss-free years as zero."""
+        if own.empty:
+            return 0.0, 0.0
+        cv, want = EventCurve(own), -math.log1p(-1 / self.rp)
+        x = cv.loss_at(1 / self.rp)
+        return x, float((cv.rate * cv.loss_above(x)).sum() / (cv.rate * cv.above(x)).sum() if x > 0 else (cv.rate * cv.mean).sum() / want)
+
     def share(self, raw: pd.DataFrame) -> dict:
         d = tidy_elt(raw)
         known = d["eventId"].isin(self.rates.index)
         own = d.assign(rate=d["eventId"].map(self.rates).fillna(d["rate"]))
         own = own[own["rate"] > 0].reset_index(drop=True)
+        alone, alone_tvar = self._alone(own)
         return {"pml": float((d["mean"] * d["eventId"].map(self.for_pml).fillna(0)).sum()), "tvar": float((d["mean"] * d["eventId"].map(self.for_tvar).fillna(0)).sum()),
-                "alone": EventCurve(own).loss_at(1 / self.rp) if len(own) else 0.0, "stray": float(d.loc[~known, "mean"].sum() / d["mean"].sum()) if len(d) else 0.0}
+                "alone": alone, "alone_tvar": alone_tvar, "aal": float((own["rate"] * own["mean"]).sum()), "stray": float(d.loc[~known, "mean"].sum() / d["mean"].sum()) if len(d) else 0.0}
 
 
 class HdTail:
@@ -231,11 +245,12 @@ class HdTail:
     def share(self, raw: pd.DataFrame) -> dict:
         d = tidy_plt(raw)
         if d.empty:
-            return {"pml": 0.0, "tvar": 0.0, "alone": 0.0, "stray": 0.0}
+            return dict.fromkeys(("pml", "tvar", "alone", "alone_tvar", "aal", "stray"), 0.0)
         used = d if self.biggest is None else d[d["eventId"].eq(d["period"].map(self.biggest))]
         known = pd.MultiIndex.from_frame(d[["period", "eventId"]]).isin(self.keys)
+        years = self._years(d)[0]
         return {"pml": float((used["loss"] * used["period"].map(self.for_pml).fillna(0)).sum()), "tvar": float((used["loss"] * used["period"].map(self.for_tvar).fillna(0)).sum()),
-                "alone": self._loss_at(self._years(d)[0], 1 / self.rp), "stray": float(d.loc[~known, "loss"].sum() / d["loss"].sum())}
+                "alone": self._loss_at(years, 1 / self.rp), "alone_tvar": float((years * self._slice(years, 0.0, 1 / self.rp)).sum()), "aal": float(d["loss"].sum() * self.weight), "stray": float(d.loc[~known, "loss"].sum() / d["loss"].sum())}
 
 
 # ---------------------------------------------------------------------------------------------- reading an account's event losses
@@ -265,10 +280,10 @@ class Reader:
             best = (v, why, ())
         return best
 
-    def choose(self, accounts: list, portfolio: tuple) -> str:
-        """Finds the level that works, on the accounts with the largest AAL. -> '' or why none does."""
+    def choose(self, accounts: list, portfolio: tuple, by_policy: bool = False) -> str:
+        """Finds the level that works, on the accounts with the largest AAL (policy levels first when by_policy). -> '' or why none does."""
         said = []
-        for route in ROUTES:
+        for route in (reversed(ROUTES) if by_policy else ROUTES):
             tries = [(a, *self._first(route, a, portfolio)) for a in accounts[:3]]
             good = [t for t in tries if t[1] == YES]
             if good and len(accounts) > 1 and len(good) > 1 and len({t[3] for t in good}) == 1:
@@ -292,8 +307,15 @@ class Reader:
             got, err, cut = fetch_pages(page, PAGE, MAX_ACCOUNT_ROWS, 3)
             if err or cut:
                 return pd.DataFrame(), redact(err, self.rd.key)[:160] or f"more than {MAX_ACCOUNT_ROWS:,} rows"
-            rows += got
+            rows += [{**x, POLICY_TAG: rid if self.route == "policy" else L._text(L._ci(x, "exposureResourceId")) if self.route == "policy_acc" else ""} for x in got]
         return pd.DataFrame(rows), ""
+
+    def split(self, acc: str, rows: pd.DataFrame) -> dict:
+        """{policy ID: its rows}; {"": all rows} when RMS did not say which of the account's policies they belong to."""
+        ids = set(rows[POLICY_TAG]) if len(rows) else {""}
+        if not ids <= set(self.policies.get(acc, [])):
+            return {"": rows}
+        return {p: part for p, part in rows.groupby(POLICY_TAG, sort=False)}
 
 
 # ---------------------------------------------------------------------------------------------- one analysis
@@ -318,12 +340,68 @@ def band_text(rp: float) -> str:
 def labels(rp: float) -> dict:
     n = f"{rp:g}"
     return {"pml": f"Contribution to 1-in-{n}", "pml%": f"% of 1-in-{n}", "cum": "Cumulative %", "tvar": f"Contribution to TVaR {n}", "tvar%": f"% of TVaR {n}",
-            "alone": f"Own 1-in-{n} (standalone)", "ratio": f"% of 1-in-{n} / % of AAL"}
+            "alone": f"Own 1-in-{n} (standalone)", "ratio": f"% of 1-in-{n} / % of AAL",
+            "alone_tvar": f"Own TVaR {n} (standalone)", "div": "Diversification %", "tratio": f"% of TVaR {n} / % of AAL", "prem": f"Contribution to TVaR {n} % of premium"}
+
+
+def account_table(pick, res, failed, tail, rp, perspective, total_aal) -> tuple:
+    """-> (one row per account, largest contribution to the PML first; (% of PML, % of TVaR) covered)."""
+    lb, aal_col = labels(rp), L.total_label(perspective)
+    d = pick.copy()
+    for key in ("pml", "tvar", "alone"):
+        d[lb[key]] = [(res.get(a) or {}).get(key, float("nan")) for a in d["Account ID"]]
+    d[lb["pml%"]], d[lb["tvar%"]] = d[lb["pml"]] / tail.pml * 100, d[lb["tvar"]] / tail.tvar * 100
+    d = d.rename(columns={aal_col: f"AAL ({perspective})"})
+    d["% of AAL"] = d[f"AAL ({perspective})"] / total_aal * 100
+    d[lb["ratio"]] = d[lb["pml%"]] / d["% of AAL"]
+    d = d.sort_values(lb["pml"], ascending=False, na_position="last", kind="mergesort").reset_index(drop=True)
+    d[lb["cum"]] = d[lb["pml%"]].cumsum()
+    d["Rank"] = range(1, len(d) + 1)
+    d["Note"] = [("Not read: " + failed[a]) if a in failed else "" for a in d["Account ID"]]
+    out = d[RESULT_COLUMNS + [lb[k] for k in ("pml", "pml%", "cum", "tvar", "tvar%", "alone")] + [f"AAL ({perspective})", "% of AAL", lb["ratio"], "Policy Number(s)", "Blanket Premium",
+                                                                                                           "Premium Currency", "TIV", "Account ID", "Note"]]
+    return out, (float(d[lb["pml%"]].sum()), float(d[lb["tvar%"]].sum()))
+
+
+def policy_table(pick, pol, res, failed, tail, rp, perspective, currency) -> tuple:
+    """-> (one row per policy with a loss, largest contribution to TVaR first; (% of PML, % of TVaR) covered; accounts RMS did not split by policy)."""
+    lb, aal, rows, whole = labels(rp), f"AAL ({perspective})", [], 0
+    recs = {} if pol.empty else pol.drop_duplicates(["Account ID", "Policy ID"]).set_index(["Account ID", "Policy ID"]).to_dict("index")
+    nan = float("nan")
+    for a in pick.to_dict("records"):
+        acc, parts = a["Account ID"], res.get(a["Account ID"])
+        if parts is None:
+            parts = {"": dict.fromkeys(("pml", "tvar", "alone_tvar", "aal"), nan)}
+        for pid, v in parts.items():
+            if v["aal"] == 0:                                                       # a policy for another peril, or never hit
+                continue
+            split, whole = recs.get((acc, pid)) if pid else None, whole + (pid == "" and acc not in failed)
+            src = split or a
+            rows.append({"Policy Number": split["Policy Number"] if split else a["Policy Number(s)"], "Policy Peril": split["Peril"] if split else "", "Account Number": a["Account Number"],
+                         "Account Name": a["Account Name"], "_pml": v["pml"], lb["tvar"]: v["tvar"], lb["alone_tvar"]: v["alone_tvar"], aal: v["aal"], "Blanket Premium": src["Blanket Premium"],
+                         "Premium Currency": src["Premium Currency"], "Blanket Limit": split["Blanket Limit"] if split else nan, "Policy ID": pid, "Account ID": acc,
+                         "Note": "Not read: " + failed[acc] if acc in failed else "" if split else "Whole account: RMS did not split it by policy"})
+    order = ["Rank", "Policy Number", "Policy Peril", "Account Number", "Account Name", lb["tvar"], lb["tvar%"], lb["cum"], lb["alone_tvar"], lb["div"], aal, "% of AAL", lb["tratio"],
+             "Blanket Premium", "Premium Currency", lb["prem"], "Blanket Limit", "Policy ID", "Account ID", "Note"]
+    if not rows:
+        return pd.DataFrame(columns=order), (0.0, 0.0), whole
+    d = pd.DataFrame(rows).sort_values(lb["tvar"], ascending=False, na_position="last", kind="mergesort").reset_index(drop=True)
+    d["Rank"] = range(1, len(d) + 1)
+    d[lb["tvar%"]] = d[lb["tvar"]] / tail.tvar * 100
+    d[lb["cum"]] = d[lb["tvar%"]].cumsum()
+    d[lb["div"]] = (1 - d[lb["tvar"]] / d[lb["alone_tvar"]].where(d[lb["alone_tvar"]] > 0)) * 100
+    d["% of AAL"] = d[aal] / tail.aal * 100
+    d[lb["tratio"]] = d[lb["tvar%"]] / d["% of AAL"]
+    prem = pd.to_numeric(d["Blanket Premium"], errors="coerce")
+    same = d["Premium Currency"].isin(["", (currency or "").upper()]) | (not currency)
+    d[lb["prem"]] = d[lb["tvar"]] / prem.where((prem > 0) & same) * 100
+    return d[order], (float(d["_pml"].sum() / tail.pml * 100), float(d[lb["tvar%"]].sum())), whole
 
 
 def tail_drivers(rd, analysis_id, perspective: str = "GR", rp: float = 250.0, basis: str = "OEP", top_n: int = 50,
-                 progress: Optional[Callable[[float, str], None]] = None) -> dict:
-    """-> {'Analysis ID', 'Analysis Name', 'Peril', 'Engine', 'basis', 'problem', 'notes': [text], 'df', and pml, tvar, rms_pml, rms_tvar, tail, route, accounts, read,
+                 progress: Optional[Callable[[float, str], None]] = None, by: str = "account") -> dict:
+    """by = 'account' (sorted on the PML) or 'policy' (sorted on the TVaR, one row per policy record where RMS holds the losses by policy).
+    -> {'Analysis ID', 'Analysis Name', 'Peril', 'Engine', 'basis', 'problem', 'notes': [text], 'df', and pml, tvar, rms_pml, rms_tvar, tail, route, accounts, read,
     covered_pml, covered_tvar (in %)}. problem = nothing could be worked out; notes = things to look at."""
     def say(f, t):
         if progress:
@@ -367,9 +445,9 @@ def tail_drivers(rd, analysis_id, perspective: str = "GR", rp: float = 250.0, ba
     reader = Reader(rd, aid, hd, perspective, policies)
     ref = rd.http.get(f"{reader._url(rtype, rid)}&limit=5&offset=0", rd.key)
     ref_fig = figures("events", [x for x in as_list(ref.json()) if isinstance(x, dict)]) if ref.status == 200 else ()
-    why = reader.choose(list(pick["Account ID"]), ref_fig)
+    why = reader.choose(list(pick["Account ID"]), ref_fig, by == "policy")
     if why:
-        return stop("RMS holds no event losses by account or policy for this analysis, so the 1-in-250 cannot be shared out. It needs a rerun with an output profile that saves "
+        return stop(f"RMS holds no event losses by account or policy for this analysis, so the 1-in-{rp:g} cannot be shared out. It needs a rerun with an output profile that saves "
                     f"policy-level loss tables. RMS answered - {why}")
 
     # 3. the portfolio's tail
@@ -406,7 +484,9 @@ def tail_drivers(rd, analysis_id, perspective: str = "GR", rp: float = 250.0, ba
 
     def one(a):
         rows, err = reader.read(a)
-        return (None, err) if err else (tail.share(rows), "")
+        if err:
+            return None, err
+        return ({p: tail.share(x) for p, x in reader.split(a, rows).items()} if by == "policy" else tail.share(rows)), ""
     try:
         futs = {pool.submit(one, a): a for a in pick["Account ID"]}
         for k, f in enumerate(as_completed(futs), 1):
@@ -417,25 +497,18 @@ def tail_drivers(rd, analysis_id, perspective: str = "GR", rp: float = 250.0, ba
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
 
-    lb = labels(rp)
-    d = pick.copy()
-    for key in ("pml", "tvar", "alone"):
-        d[lb[key]] = [(res.get(a) or {}).get(key, float("nan")) for a in d["Account ID"]]
-    total_aal = float(acc[aal_col].sum())
-    d[lb["pml%"]], d[lb["tvar%"]] = d[lb["pml"]] / tail.pml * 100, d[lb["tvar"]] / tail.tvar * 100
-    d = d.rename(columns={aal_col: f"AAL ({perspective})"})
-    d["% of AAL"] = d[f"AAL ({perspective})"] / total_aal * 100
-    d[lb["ratio"]] = d[lb["pml%"]] / d["% of AAL"]
-    d = d.sort_values(lb["pml"], ascending=False, na_position="last", kind="mergesort").reset_index(drop=True)
-    d[lb["cum"]] = d[lb["pml%"]].cumsum()
-    d["Rank"] = range(1, len(d) + 1)
-    d["Note"] = [("Not read: " + failed[a]) if a in failed else "" for a in d["Account ID"]]
-    out["df"] = d[RESULT_COLUMNS + [lb[k] for k in ("pml", "pml%", "cum", "tvar", "tvar%", "alone")] + [f"AAL ({perspective})", "% of AAL", lb["ratio"], "Policy Number(s)", "Blanket Premium",
-                                                                                                           "Premium Currency", "TIV", "Account ID", "Note"]]
-    covered = (float(d[lb["pml%"]].sum()), float(d[lb["tvar%"]].sum()))
+    if by == "policy":
+        out["df"], covered, whole = policy_table(pick, pol, res, failed, tail, rp, perspective, out["Currency"])
+        if whole:
+            out["notes"].append(f"RMS did not say which policy the losses belong to for {whole:,} account(s). Those have one row for the whole account, with its policy numbers.")
+        stray = max((x["stray"] for v in res.values() if v for x in v.values()), default=0.0)
+    else:
+        out["df"], covered = account_table(pick, res, failed, tail, rp, perspective, float(acc[aal_col].sum()))
+        stray = max((v["stray"] for v in res.values() if v), default=0.0)
     out.update(pml=tail.pml, tvar=tail.tvar, rms_pml=rms_pml, rms_tvar=rms_tvar, tail=tail.size, route=ROUTES[reader.route], accounts=len(acc), read=n - len(failed),
                covered_pml=covered[0], covered_tvar=covered[1])
-    stray = max((v["stray"] for v in res.values() if v), default=0.0)
+    if rms_tvar and abs(tail.tvar / rms_tvar - 1) * 100 > out["tolerance"]:
+        out["notes"].append(f"The TVaR worked out here ({tail.tvar:,.0f}) differs from RMS's own ({rms_tvar:,.0f}) by more than {out['tolerance']:g}%. Find out why before using the shares.")
     if rms_pml is None:
         out["notes"].append(f"RMS gave no {out['basis']} curve at 1-in-{rp:g}, so the portfolio figure could not be checked against it.")
     elif abs(tail.pml / rms_pml - 1) * 100 > out["tolerance"] if rms_pml else True:

@@ -9,7 +9,7 @@ One Streamlit workspace for the RMS / Moody's Intelligent Risk Platform jobs tha
 | 3 Import | Drop the LOC + ACC CSVs; creates the EDM, imports, verifies counts, optional geocode / hazard, import report. |
 | 4 EDMs and analyses | Searchable lists, newest created first, downloads in your macro / script layouts. |
 | 5 Bulk delete | Analyses or EDMs by name and / or ID, with protection, typed confirmation and read-back. |
-| 6 Losses | One choice of analyses, three views. **AAL by location**: address, TIV and an AAL column per peril and perspective (join on Location ID or Location Number; optional map). **AAL by policy / account**: policy number(s), blanket premium, TIV and AAL per account number. **PML by account**: what each account adds to the portfolio's loss at **any return period you type**, and to TVaR. |
+| 6 Losses | One choice of analyses, four views. **AAL by location**: address, TIV and an AAL column per peril and perspective (join on Location ID or Location Number; optional map). **AAL by policy / account**: policy number(s), blanket premium, TIV and AAL per account number. **PML by account**: what each account adds to the portfolio's loss at **any return period you type**. **TVaR by policy**: the same for the average loss beyond it, per policy. |
 | 7 Results | EP curves, statistics, RDS events and top 10 locations by perspective. |
 | 8 PLT, ELT, Remetica | The logic of `Get PLT.py`, plus the optional ELT, AAL and settings. |
 | 9 Saved files | Everything saved with "Save a copy on the server". |
@@ -55,6 +55,11 @@ Finds the events or simulated years that make up the portfolio's 1-in-250 (or an
 * **HD** uses the PLT (OEP or AEP). **DLM** uses the ELT with secondary uncertainty (OEP only); each event's tail loss is shared by mean loss, which is an approximation.
 * **Checked** against RMS's own EP curve, with a warning beyond 2% (5% when the return period lies between two points of that curve). The part of the 1-in-250 the accounts read do not explain is shown.
 * GU and GR only, one peril at a time.
+
+## TVaR by policy (screen 6)
+One row per policy record: its **contribution to the portfolio's TVaR** (these add up), its **own TVaR** (standalone; these do not), the diversification between the two, AAL, premium and limit. Built and checked like PML by account.
+* Where RMS holds event losses only by account, the account has one row with its policy numbers. A loss is never split by premium or limit.
+* The premium is the policy record's own. If the full premium is repeated on every peril, the "% of premium" is too low for each peril.
 
 ## API keys
 Order used for each key: environment variable (Posit Connect Vars tab: `LI_API_KEY`, `RISKDATA_API_KEY`) -> your saved key -> a box to type it in. **Save these keys on this server** remembers them for you; **Forget this key** removes them. Saved keys are encrypted (Fernet), one file per Posit Connect user; set `RC_KEYS_SECRET` for stronger protection. Keys are never written to logs, exports or saved results.
