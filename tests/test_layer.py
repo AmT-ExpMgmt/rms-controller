@@ -141,8 +141,27 @@ def test_fire_following_joins_its_earthquake():
 
 
 def test_the_boxes_on_the_screen():
-    assert Y.typed(15, 10, 100) == (Y.Layer(15e6, 10e6), "") and Y.typed(2.5, 0, 12.5, .5, 5, 4e5) == (Y.Layer(2.5e6, 0, .125, 5e5, 5e6, 4e5), "")
-    assert all(Y.typed(*x)[0] is None and Y.typed(*x)[1] for x in ((0, 10, 100), (15, 10, 0), (15, 10, 100, 0, 5)))
+    assert Y.typed(15e6, 10e6, 100) == (Y.Layer(15e6, 10e6), "") and Y.typed(2.5e6, 0, 12.5, 5e6, 2e5) == (Y.Layer(2.5e6, 0, .125, 0, 5e6, 2e5), "")
+    assert all(Y.typed(*x)[0] is None and Y.typed(*x)[1] for x in ((0, 1e7, 100), (15e6, 1e7, 0), (15e6, 1e7, 100, 5e6), (15e6, 1e7, 10, 0, 2e6)))
     m = Y.HdLosses(T.tidy_plt(make_plt()["10"]), 1 / N)
-    full, part = (m.layer(Y.typed(.03, .01, x)[0]) for x in (100, 40))
+    full, part = (m.layer(Y.typed(3e4, 1e4, x)[0]) for x in (100, 40))
     assert part["aal"] == pytest.approx(.4 * full["aal"]) and part["oep"][250] == pytest.approx(.4 * full["oep"][250]) and part["attach"] == full["attach"]
+
+
+@pytest.mark.parametrize("text,want,shown", [("10M", 1e7, "10,000,000"), ("10m", 1e7, "10,000,000"), ("$10 million", 1e7, "10,000,000"), ("10,000,000", 1e7, "10,000,000"), ("10000", 1e4, "10,000"), ("250K", 2.5e5, "250,000"),
+                                            ("2.5m", 2.5e6, "2,500,000"), ("1.5bn", 1.5e9, "1,500,000,000"), ("USD 7.25M", 7.25e6, "7,250,000"), ("", 0, "0"), ("0", 0, "0"), ("1234.5", 1234.5, "1,234.5")])
+def test_amounts_are_shown_in_full(text, want, shown):
+    assert Y.amount(text) == want and Y.full(want) == shown and Y.amount(shown) == want
+
+
+@pytest.mark.parametrize("text", ["15", "10,5", "1,00,000", "10X", "ten", "-5m", "10m 5m", "1.000.000"])
+def test_unclear_amounts_are_asked_about(text):
+    with pytest.raises(ValueError):
+        Y.amount(text)
+
+
+def test_percentages():
+    assert [Y.percent(x) for x in ("40", "40%", "12.5 %", "", ".5")] == [40, 40, 12.5, 0, .5]
+    for x in ("140", "x", "-1"):
+        with pytest.raises(ValueError):
+            Y.percent(x)

@@ -37,6 +37,7 @@ Tick layers in the table, or use **Quick pick** (all risk scores, all loss costs
 
 ## Dynamic layer (screen 6)
 Read one account's **ground-up losses event by event** once, then type the **limit, attachment and line size** (100% unless you change it). The app applies them itself, so a change needs no new RMS run.
+* **Amounts are typed:** `10M`, `250K`, `1.5bn` or `10,000,000`. The box then shows the full number. A small number without a letter (`15`) is asked about, not guessed at.
 * **Optional:** an annual limit, the premium, and more layers to compare, one per line: `15m xs 10m`, `25m primary`, `7.5m po 15m xs 10m`, plus any of `40%` (your line), `ded 2.5m` (per event, whole account), `agg 15m` (most it pays in a year) and `prem 400k` (for your line). A number without a unit means millions. The table repeats each layer as it was understood.
 * **What you get:** average loss, rate on line, volatility, how often the layer is hit and used up, losses at 25 to 1,000 years, loss ratio, the curve, and the events that cost most.
 * **DLM** uses each event's whole loss distribution, not just its mean, because an event that averages 9m still reaches a 10m excess some of the time. **HD** uses the simulated losses as they are.

@@ -68,7 +68,7 @@ _WORDS = {"deductible": r"(?:deductible|ded)", "annual": r"(?:annual limit|aggre
 
 def _money(num: str, unit: Optional[str]) -> float:
     v = float(num.replace(",", ""))
-    return v * _UNITS[unit] if unit else v * 1e6 if v < 10_000 else v                    # a bare 15 means 15m; a bare 15000000 means what it says
+    return v * _UNITS[unit] if unit else v * 1e6 if v < 1000 else v                    # a bare 15 means 15m; a bare 15000000 means what it says
 
 
 def parse_layer(text: str) -> Layer:
@@ -114,16 +114,49 @@ def parse_layer(text: str) -> Layer:
     return Layer(limit, excess, share, found.get("deductible", 0.0), found.get("annual"), found.get("premium") or None)
 
 
-def typed(limit_m: float, attach_m: float, line_pct: float, ded_m: float = 0, annual_m: float = 0, premium: float = 0) -> tuple:
-    """The boxes on the screen (millions and %) -> (Layer or None, what is wrong)."""
-    limit, annual = round(limit_m * 1e6, 2), round(annual_m * 1e6, 2)
+def amount(text: str) -> float:
+    """What is typed in a money box -> the full number: 10M, $10m, 250k, 1.5bn, 10 million, 10,000,000. '' = 0. ValueError says what is wrong.
+    A small number without a unit is not guessed at: 15 could mean 15 or 15 million."""
+    s = re.sub(r"[$£€]|\b(usd|gbp|eur)\b", " ", (text or "").lower()).strip()
+    if not s:
+        return 0.0
+    m = re.fullmatch(r"(\d+(?:\.\d+)?|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\.\d+)\s*(bn|b|mm|mn|million|m|thousand|k)?", s)
+    if not m:
+        raise ValueError(f"'{text.strip()}' is not an amount. Type it like 10M, 250K or 10,000,000")
+    v = float(m[1].replace(",", ""))
+    if m[2]:
+        return round(v * {**_UNITS, "thousand": 1e3}[m[2]], 2)
+    if 0 < v < 1000:
+        raise ValueError(f"did you mean {v:g}M or {v:g}K? Add the letter, or type the full number")
+    return v
+
+
+def percent(text: str) -> float:
+    """What is typed in a % box -> the number: '40', '40%'. '' = 0."""
+    s = (text or "").strip().rstrip("%").strip()
+    if not s:
+        return 0.0
+    if not re.fullmatch(r"\d+(\.\d+)?|\.\d+", s) or float(s) > 100:
+        raise ValueError(f"'{text.strip()}' is not a percentage from 0 to 100")
+    return float(s)
+
+
+def full(v: float) -> str:
+    """The number as it is shown back in a box: 10,000,000."""
+    return f"{v:,.2f}".rstrip("0").rstrip(".") if v else "0"
+
+
+def typed(limit: float, attachment: float, line_pct: float, annual: float = 0, premium: float = 0) -> tuple:
+    """The boxes on the screen, as full numbers and a % -> (Layer or None, what is wrong)."""
     if limit <= 0:
         return None, "Type a limit of more than 0."
     if not 0 < line_pct <= 100:
         return None, "The line size must be more than 0% and at most 100%."
     if annual and annual < limit:
         return None, "The annual limit is smaller than the limit for one event."
-    return Layer(limit, round(attach_m * 1e6, 2), line_pct / 100, round(ded_m * 1e6, 2), annual or None, premium or None), ""
+    if premium > limit * line_pct / 100:
+        return None, f"The premium ({full(premium)}) is more than your line can ever pay in one event ({full(limit * line_pct / 100)}). Check both."
+    return Layer(limit, attachment, line_pct / 100, 0.0, annual or None, premium or None), ""
 
 
 def parse_layers(text: str) -> tuple:

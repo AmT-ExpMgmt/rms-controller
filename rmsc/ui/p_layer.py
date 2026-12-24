@@ -1,6 +1,8 @@
 """Dynamic layer (a view of the Losses screen): read one account's event losses once, then type layers and see their losses straight away."""
 from __future__ import annotations
 
+from typing import Optional
+
 import pandas as pd
 import streamlit as st
 
@@ -40,16 +42,17 @@ def render(conn: C.Conn, ids: list) -> None:
     persp = START[b.selectbox("Start from", list(START), key="ly_start",
                               help="Ground up has no deductible in it. If RMS holds the account with its site deductibles but no layer, gross is the loss after those deductibles, which is a better start.")]
     c = st.columns(3)
-    limit = c[0].number_input("Limit (millions)", min_value=0.0, value=15.0, step=1.0, format="%.3f", key="ly_lim", help="The most the layer pays for one event, in the analysis's currency. 15 means 15,000,000.")
-    attach = c[1].number_input("Attachment (millions)", min_value=0.0, value=10.0, step=1.0, format="%.3f", key="ly_att", help="The loss at which the layer starts to pay. 0 = a primary layer.")
-    line = c[2].number_input("Line size (%)", min_value=0.0, max_value=100.0, value=100.0, step=5.0, format="%.2f", key="ly_line", help="Your share of the layer. The losses shown are for this share.")
+    limit = _money(c[0], "Limit", "ly_lim", "15,000,000", "The most the layer pays for one event.")
+    attach = _money(c[1], "Attachment", "ly_att", "10,000,000", "The loss at which the layer starts to pay. 0 or blank = a primary layer.")
+    line = _percent(c[2], "Line size", "ly_line", "100%", "Your share of the layer. The losses shown are for this share.")
+    st.caption("Type amounts any way you like: **10M**, **250K** or **10,000,000**. The box shows the full number, so you can check it.")
     with st.expander("Optional: annual limit, premium, or more layers to compare"):
         d = st.columns(2)
-        agg = d[0].number_input("Annual limit (millions)", min_value=0.0, value=0.0, step=1.0, format="%.3f", key="ly_agg", help="The most the layer pays in a year, for 100% of the layer. 0 = no annual limit.")
-        prem = d[1].number_input("Premium for your line", min_value=0.0, value=0.0, step=10_000.0, format="%.0f", key="ly_prem", help="In full, not in millions. Gives a loss ratio. 0 = not known.")
-        more = st.text_area("More layers, one per line", height=90, key="ly_text", placeholder="10m primary\n25m xs 25m 40% agg 25m prem 400k",
-                            help="Limit xs attachment. Add any of: 25% (your line), agg 15m, prem 400k. A number without a unit means millions. "
-                                 "'ded 2.5m' takes a further amount off, on top of the deductibles by peril.")
+        agg = _money(d[0], "Annual limit", "ly_agg", "", "The most the layer pays in a year, for 100% of the layer. Blank = no annual limit.")
+        prem = _money(d[1], "Premium for your line", "ly_prem", "", "Gives a loss ratio. Blank = not known.")
+        more = st.text_area("More layers, one per line", height=90, key="ly_text", placeholder="10M primary\n25M xs 25M 40% agg 25M prem 400K",
+                            help="Limit xs attachment. Add any of: 25% (your line), agg 15M, prem 400K. A small number without a letter means millions. "
+                                 "'ded 2.5M' takes a further amount off, on top of the deductibles by peril.")
     by_site = st.checkbox("Read the losses by site too", value=True, key="ly_sites", help="Makes a % site deductible and a sublimit by state exact, if RMS saved losses by location. One read per site, so untick it for a quick look at an account with many sites.")
     if not ids:
         st.info("Select one or more analyses above.")
@@ -61,29 +64,72 @@ def render(conn: C.Conn, ids: list) -> None:
     if held:
         if (account, persp, list(ids)) != (held["account"], held["persp"], held["ids"]):
             st.warning(f"Below is still account {held['account']} ({held['persp']}). Press the button to load your new choice.")
-        _layers(held, Y.typed(limit, attach, line, 0, agg, prem), more)
+        _layers(held, (None, "") if None in (limit, attach, line, agg, prem) else Y.typed(limit, attach, line, agg, prem), more)
+
+
+def _tidy(key: str, read, show) -> None:
+    """After typing: 10M becomes 10,000,000. What cannot be read is left as it is, and the box says why."""
+    try:
+        ss[key] = show(read(ss[key])) if str(ss[key]).strip() else ""
+    except ValueError:
+        pass
+
+
+def _box(where, label: str, key: str, start: str, tip: str, read, show, blank: str):
+    """A typed box -> its number, or None when it cannot be read."""
+    ss.setdefault(key, start)
+    text = where.text_input(label, key=key, help=tip, placeholder=blank, on_change=_tidy, args=(key, read, show))
+    try:
+        return read(text)
+    except ValueError as exc:
+        where.error(f"{label}: {exc}.")
+        return None
+
+
+def _money(where, label: str, key: str, start: str, tip: str, blank: str = "none"):
+    return _box(where, label, key, start, tip, Y.amount, Y.full, blank)
+
+
+def _percent(where, label: str, key: str, start: str, tip: str, blank: str = "none"):
+    return _box(where, label, key, start, tip, Y.percent, lambda v: f"{v:g}%", blank)
+
+
+def _headline(table: pd.DataFrame, layer: Y.Layer, ccy: str) -> None:
+    """The first layer in four figures."""
+    d = table[table["Layer"] == layer.name]
+    each = d[d["Peril"] != "All perils"]
+    total = float(each["Average loss"].sum())
+    first, most = each.sort_values("Any loss, once in (yrs)").iloc[0], each.sort_values("Average loss", ascending=False).iloc[0]
+    by = (lambda r: f" from {r['Peril']}") if len(each) > 1 else (lambda r: "")
+    hit = first["Any loss, once in (yrs)"]
+    big = each.sort_values("1-in-250", ascending=False).iloc[0]
+    ratio = (f"{total / layer.premium:.0%}", f"of the {layer.premium:,.0f} premium, before expenses") if layer.premium else (f"{total / (layer.limit * layer.share):.2%}", "average loss as a % of the limit")
+    C.kpis([("Average loss a year", f"{total:,.0f}", ccy + (f", {most['Average loss'] / total:.0%} of it from {most['Peril']}" if len(each) > 1 and total else ""), INK),
+            ("Loss ratio" if layer.premium else "Rate on line, loss only", *ratio, INK),
+            ("The layer is hit", f"1 in {hit:,.0f} years" if hit == hit else "never", ("most often" + by(first)) if len(each) > 1 and hit == hit else "in this model", INK),
+            ("1-in-250 loss", f"{big['1-in-250']:,.0f}", f"{ccy}, largest single event{by(big)}", INK)])
 
 
 def _name(r: dict) -> str:
     return " ".join(x for x in (r["Peril"], r["tag"]) if x) or f"Analysis {r['Analysis ID']}"
 
 
-def _terms(good: list, persp: str) -> dict:
-    """One line of boxes per analysis -> {analysis ID: Terms}."""
-    st.markdown("**Deductibles and sublimits, per event** - leave at 0 for none")
-    out = {}
+def _terms(good: list, persp: str) -> Optional[dict]:
+    """One line of boxes per analysis -> {analysis ID: Terms}, or None when a box cannot be read."""
+    st.markdown("**Deductibles and sublimits, per event** - leave blank for none")
+    out, ok = {}, True
     for r in good:
         i, name = r["Analysis ID"], _name(r) + (f" ({r['Analysis ID']})" if sum(_name(x) == _name(r) for x in good) > 1 else "")
         c = st.columns([1.2, 1.2, 1.2, 1.5])
-        pct = c[0].number_input(f"{name}: site deductible (%)", 0.0, 100.0, 0.0, 1.0, format="%.2f", key=f"ly_pct_{i}", help="A % of each site's own value (its TIV), taken off that site's loss. 5 means 5%.")
-        flat = c[1].number_input(f"{name}: minimum or flat (millions)", min_value=0.0, value=0.0, step=0.1, format="%.3f", key=f"ly_flat_{i}",
-                                 help="With a site %, the least the deductibles add up to in one event. Without one, a flat deductible for the whole account.")
-        sub = c[2].number_input(f"{name}: sublimit (millions)", min_value=0.0, value=0.0, step=1.0, format="%.3f", key=f"ly_sub_{i}", help="The most this peril can pay in one event, after the deductible and before the layer. 0 = none.")
+        pct = _percent(c[0], f"{name}: site deductible %", f"ly_pct_{i}", "", "A % of each site's own value (its TIV), taken off that site's loss.")
+        flat = _money(c[1], f"{name}: minimum or flat", f"ly_flat_{i}", "", "With a site %, the least the deductibles add up to in one event. Without one, a flat deductible for the whole account.")
+        sub = _money(c[2], f"{name}: sublimit", f"ly_sub_{i}", "", "The most this peril can pay in one event, after the deductible and before the layer.")
         there = sorted({x for x in r["sites"]["state"] if x}) if len(r["sites"]) else []
         only = c[3].multiselect(f"{name}: sublimit covers", there, key=f"ly_st_{i}", placeholder="All sites", help="Pick states if the sublimit is only for sites there, such as California earthquake.") if there else []
-        out[i] = D.Terms(pct / 100, round(flat * 1e6, 2), round(sub * 1e6, 2) or None, tuple(only) if len(only) < len(there) else ())
+        ok = ok and None not in (pct, flat, sub)
+        out[i] = D.Terms((pct or 0) / 100, flat or 0.0, sub or None, tuple(only) if len(only) < len(there) else ())
     st.caption("Order: site deductible, then the minimum, then the sublimit, then the layer." + (" Gross already has RMS's own deductibles and sublimits in it, so anything here is taken off as well." if persp == "GR" else ""))
-    return out
+    return out if ok else None
 
 
 def _not_included(held: dict, layers: list, terms: dict) -> str:
@@ -106,7 +152,7 @@ def _not_included(held: dict, layers: list, terms: dict) -> str:
     if any(t.sublimit for t in terms.values()):
         lead.append("**Yearly sublimits**: a sublimit here starts fresh for every event, even if the policy's is used up over the year")
     lead.append("**Other policy terms**: maximum deductibles, downtime waiting periods, margin clauses and sublimits by flood zone or county")
-    return "**Not included in these losses**\n" + "\n".join(f"- {x}" for x in [*lead, "**Your reinsurance**", f"**Other perils**: only {perils or 'the analyses you picked'} is in here",
+    return "**Not included in these losses**\n" + "\n".join(f"- {x}" for x in [*lead, "**Your reinsurance**", f"**Other perils**: only {perils or 'the analyses you picked'} included",
                                                                           "**Expenses, profit and non-cat losses**, such as ordinary fire"])
 
 
@@ -140,6 +186,9 @@ def _layers(held: dict, main: tuple, more: str) -> None:
     layers, problem = ([main[0]] if main[0] else []) + extra, main[1]
     for t in [problem] * bool(problem) + bad:
         st.error(t)
+    if terms is None:
+        st.info("Correct the box marked in red to see the losses.")
+        return
     if not layers:
         return
     done = held.setdefault("done", {})                                        # layers already worked out for this account: only a new one takes time
@@ -153,7 +202,9 @@ def _layers(held: dict, main: tuple, more: str) -> None:
                     kept.pop(next(iter(kept)))
                 kept[key] = (D.apply(groups, terms), {})
             r = Y.results(kept[key][0], layers, kept[key][1], plain)
-    st.markdown("**Losses to the layer**" + (" - your line only" if any(t.share < 1 for t in layers) else ""))
+    C.section((f"{main[0].name}: losses" if main[0] else "Losses to the layers") + (", your line only" if any(t.share < 1 for t in layers) else ""))
+    if main[0]:
+        _headline(r["table"], main[0], ccy)
     for t in D.notes(good, terms):
         st.warning(t)
     st.warning(_not_included(held, layers, terms))
