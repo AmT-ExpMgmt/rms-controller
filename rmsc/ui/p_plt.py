@@ -45,7 +45,7 @@ def render(conn: C.Conn) -> None:
     C.title("PLT, ELT and Remetica", "Pull the PLT (and ELT) for chosen analyses, build the Remetica input file, and keep the AAL and settings.")
     ids = C.pick_analyses(conn, "plt", multi=True, height=240)
     saved = _saved_naming()
-    o1, o2 = st.columns([1.3, 2.7])
+    o1, o2 = st.columns([1.3, 2.7], vertical_alignment="bottom")
     persps = o1.multiselect("Perspective(s)", PERSPECTIVE_CODES, default=[PLT_DEFAULT_PERSPECTIVE], key="plt_persp",
                             help="Your script used RL. The perspective must have been saved by the analysis's output profile.")
     with o2:

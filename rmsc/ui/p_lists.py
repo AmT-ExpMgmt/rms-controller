@@ -38,7 +38,7 @@ def load_edms(conn: C.Conn, max_rows) -> None:
 
 
 def _edms(conn: C.Conn) -> None:
-    c1, c2, c3 = st.columns([2, 1.4, 1.6])
+    c1, c2, c3 = st.columns([2, 1.4, 1.6], vertical_alignment="bottom")
     mx = c2.number_input("Max to read (0 = all)", min_value=0, value=0, step=1000, key="lst_edm_max")
     if c3.button("Refresh EDMs from RMS" if ss.get("edms_df") is not None else "Load EDMs from RMS", type="primary", key="lst_edm_load", **C.STRETCH) and C.need_key(conn, "risk"):
         load_edms(conn, int(mx) or None)
@@ -69,7 +69,7 @@ def _analyses(conn: C.Conn) -> None:
         return
     view, query = C.search_controls(df, "lst_an")
     st.caption(f"{len(view):,} of {len(df):,} shown")
-    shown = view.head(C.DISPLAY_ROWS).drop(columns=["_search", "created"], errors="ignore")
+    shown = view.head(C.DISPLAY_ROWS).drop(columns=["_search", "created", "createDate"], errors="ignore")                    # Created shows the same date, readably
     shown.insert(0, "Created", C.created_text(view.head(C.DISPLAY_ROWS)))
     C.dataframe(shown, hide_index=True, height=520, column_config=C.numeric_cfg(shown), **C.STRETCH)
     if "exposureName" in view and len(view):

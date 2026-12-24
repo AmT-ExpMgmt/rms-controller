@@ -419,6 +419,8 @@ def location_aal_by_peril(rd, requests_: list, progress: Optional[Callable[[floa
                             "Join": join_label, **extra, "Seconds": round(time.time() - t0, 1)})
 
             say(idx_, f"Analysis {aid_in}: reading it")
+            for nxt in requests_[idx_ + 1:idx_ + 3]:                              # the next two are read while this one is worked on
+                rd.look_ahead(nxt["analysis_id"], nxt.get("perspectives") or ["GR"], max_rows)
             meta, why = rd.get_meta_ex(aid_in)
             if not meta:
                 for p in persps:

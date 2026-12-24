@@ -36,7 +36,7 @@ VIEWS = {
 def render(conn: C.Conn) -> None:
     C.title("Losses", "Pick analyses once, then look at them in different ways.")
     ids = C.pick_analyses(conn, "ls")
-    view = st.radio("Show", list(VIEWS), horizontal=True, key="ls_view")
+    view = st.radio("Show", list(VIEWS), horizontal=True, key="ls_view", label_visibility="collapsed")
     draw, what, how = VIEWS[view]
     C.section(view)
     st.markdown(f"**{what}** {how}")

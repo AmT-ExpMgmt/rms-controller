@@ -195,13 +195,8 @@ def state(conn: C.Conn, ids: list) -> None:
     persp = a.selectbox("Perspective", ["GR", "GU"], key="lst_persp")
     rp = int(b.number_input("Return period (years)", min_value=MIN_RP, max_value=MAX_RP, value=250, step=50, key="lst_rp"))
     if _start(conn, ids, "Get EP by state", "lst_go"):
-        bar, res = st.progress(0.0, text="Starting..."), []
-        for k, i in enumerate(ids):
-            try:
-                res.append(I.ep_by_state(conn.risk(), i, persp, rp, lambda f, t, k=k: bar.progress(min((k + f) / len(ids), 1.0), text=t)))
-            except Exception as exc:                                              # noqa: BLE001 - one analysis must not lose the others
-                res.append({"Analysis ID": str(i), "Analysis Name": "", "Peril": "", "problem": redact(f"{type(exc).__name__}: {exc}", conn.risk_key)[:300], "df": pd.DataFrame(), "curves": {}})
-        bar.empty()
+        res = C.run_many(conn, ids, lambda rd, i, say: I.ep_by_state(rd, i, persp, rp, say),
+                         lambda i, why: {"Analysis ID": str(i), "Analysis Name": "", "Peril": "", "problem": why, "df": pd.DataFrame(), "curves": {}})
         sheets = {f"{r['Peril'] or 'Analysis'} {r['Analysis ID']}": r["df"] for r in res if len(r["df"])}
         ss["lst_result"] = {"res": res, "rp": rp, "ids": ids, "files": {f"ep_by_state_{exports.stamp()}.xlsx": exports.xlsx_bytes(sheets)} if sheets else {}}
     held = ss.get("lst_result")

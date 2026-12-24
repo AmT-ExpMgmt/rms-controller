@@ -47,7 +47,7 @@ def render(conn: C.Conn, ids: Optional[list] = None) -> None:
     if ids is None:
         C.title("AAL by account", "Pick analyses; get one row per account number with its policy number(s), blanket premium and the AAL for each peril side by side.")
         ids = C.pick_analyses(conn, "aa")
-    a, b, c = st.columns([1.2, 2.2, 2.4])
+    a, b, c = st.columns([1.2, 2.2, 2.4], vertical_alignment="bottom")
     persps = a.multiselect("Perspectives", PERSPECTIVE_CODES, default=["GR"], key="aa_persp", help="Each must have been saved by the analysis's output profile.")
     mode_label = b.selectbox("Blanket premium", list(MODE_OPTIONS), key="aa_premium_mode",
                              help="RMS holds one policy record per peril. If each holds that peril's share, the shares are added. If each repeats the full premium, it must be "

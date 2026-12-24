@@ -35,6 +35,11 @@ Tick layers in the table, or use **Quick pick** (all risk scores, all loss costs
 * **Try the first N rows** before running a whole list; the request count shows duplicates and skipped rows removed.
 * Risk score and loss cost layers use construction, occupancy, year built, stories and the building / contents / BI values if you map those columns (otherwise RMS applies its defaults).
 
+## Look and speed
+* **Look:** one stylesheet, `rmsc/ui/style.py`: colours and shapes at the top, movement at the bottom. Movement is off for anyone whose computer asks for reduced motion.
+* **Several analyses are read at the same time** (three at once), and share what they read: an EDM's accounts, policies and locations are read once per press of a button. Connections stay open between clicks; API keys go with each request, never with the connection.
+* **Excel files** of big tables are written about nine times faster. A character Excel cannot hold (one in an address, say) no longer stops a download.
+
 ## Dynamic layer (screen 6)
 Read one account's **ground-up losses event by event** once, then type the **limit, attachment and line size** (100% unless you change it). The app applies them itself, so a change needs no new RMS run.
 * **Amounts are typed:** `10M`, `250K`, `1.5bn` or `10,000,000`. The box then shows the full number. A small number without a letter (`15`) is asked about, not guessed at.

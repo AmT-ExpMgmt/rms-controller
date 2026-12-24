@@ -15,19 +15,19 @@
   },
   "files": {
     "streamlit_app.py": {
-      "checksum": "9207d00680fe395dc9621c0f88ce1657"
+      "checksum": "2cbb4423b99451d1f40ef1417924759a"
     },
     "requirements.txt": {
       "checksum": "0e8c6b3c545ed0f6174aaae91bd13347"
     },
     ".streamlit/config.toml": {
-      "checksum": "f627919f71d59b3b8d77093f2ea1ba01"
+      "checksum": "0e9387a69dfa3f00434be6311b2c96c2"
     },
     "rmsc/__init__.py": {
-      "checksum": "626018ee776a76307ee93cb17dee4317"
+      "checksum": "b6a6ca0a20e3d5bc25a2e3c573d8718e"
     },
     "rmsc/accaal.py": {
-      "checksum": "9570785dbfab2fc189c3fc29bb288103"
+      "checksum": "9a7622dcff0b6655c44251ab4bdd6602"
     },
     "rmsc/analyses.py": {
       "checksum": "2bfefe6b84956898b2e6130d8ba3ee6c"
@@ -39,7 +39,7 @@
       "checksum": "ff801c32cf12a3a524c4588eb718fb56"
     },
     "rmsc/exports.py": {
-      "checksum": "90d04df49a5f9e14d58be3b6f80f9d1e"
+      "checksum": "6a5b9d8744da899db3bdbf938747bd84"
     },
     "rmsc/geohaz.py": {
       "checksum": "ebd1da6d8df41cf7c7491abb319d3f34"
@@ -48,7 +48,7 @@
       "checksum": "377bd11ade787201ecbe75974b887798"
     },
     "rmsc/http.py": {
-      "checksum": "e712fea13b05c3585e3d2506b62ece98"
+      "checksum": "b9f11894232df226d670f8b33bc42cef"
     },
     "rmsc/importer.py": {
       "checksum": "c9a7d3fba8603d3cc2cc746df57f938e"
@@ -60,7 +60,7 @@
       "checksum": "8bd0749b816f219029bf4ae0a856341f"
     },
     "rmsc/layer.py": {
-      "checksum": "fe54f462114fbc68882ad178b94ce2a4"
+      "checksum": "2ab92bc1e9dd8197805e83caa6c3b580"
     },
     "rmsc/levels.py": {
       "checksum": "1915aab3dbb2c0793ae199fcc334e873"
@@ -69,7 +69,7 @@
       "checksum": "8361adcfd7ddcfb7f129df39da3596cb"
     },
     "rmsc/locaal.py": {
-      "checksum": "448ab5037813361934b6574361feeff2"
+      "checksum": "2b0635c3c2c0bc453b88fedfa57be57b"
     },
     "rmsc/perils.py": {
       "checksum": "7a2f5f35bc8e00682be45cd184141336"
@@ -81,7 +81,7 @@
       "checksum": "d24f2ae0fd40a15232881e0e4cf5b160"
     },
     "rmsc/riskdata.py": {
-      "checksum": "1b36f8d6e77a6f549bf629ce925f7162"
+      "checksum": "1b72037ba990e15dce928d8b735ecd36"
     },
     "rmsc/running.py": {
       "checksum": "bcd814374e0f50db43dc187531501423"
@@ -102,19 +102,19 @@
       "checksum": "99c4bfdb1f85cf969cc05cba05bb54bb"
     },
     "rmsc/ui/common.py": {
-      "checksum": "4c0b3ce3e902dad16a41a3e7bba5075f"
+      "checksum": "f8ff940c0a5f9b498c21b7da8d33796d"
     },
     "rmsc/ui/p_accaal.py": {
-      "checksum": "04cfe939a664a069ff2197313c1ffcc0"
+      "checksum": "448497b74341d6e166a983824c55073f"
     },
     "rmsc/ui/p_delete.py": {
-      "checksum": "f5dbd95144c02444a7ab1c83a0b787e8"
+      "checksum": "e121174ea3b5cfda9ed11b409e050454"
     },
     "rmsc/ui/p_geocode.py": {
       "checksum": "9b9fc8937e0af98f86520435451fb03f"
     },
     "rmsc/ui/p_hazard.py": {
-      "checksum": "043640de4acaf74f160e5f026a25cbd3"
+      "checksum": "23cc346f4a79d9632d4bfd9a34cfa5d0"
     },
     "rmsc/ui/p_hexmap.py": {
       "checksum": "89a944c59b0712403cc5f14faa79425d"
@@ -123,37 +123,40 @@
       "checksum": "cbad431479dbbdea6e1b962c38c2abf2"
     },
     "rmsc/ui/p_insight.py": {
-      "checksum": "d34b63a0bc7610ad56737e2816fa9b18"
+      "checksum": "39d5b67c00104664d85100166a3cecdd"
     },
     "rmsc/ui/p_layer.py": {
-      "checksum": "29192edf4394a9a43cda519afc4fe785"
+      "checksum": "a1aeb91df034102e13112b0fbd933149"
     },
     "rmsc/ui/p_lists.py": {
-      "checksum": "1473a56e131c4d50ece2cfb4c949d9a5"
+      "checksum": "95db792f757db2aa15c088f00ca30366"
     },
     "rmsc/ui/p_locaal.py": {
-      "checksum": "891906dfb0ca309f805570139a964732"
+      "checksum": "1480da04e6d7ce0aef2829e81b1abc55"
     },
     "rmsc/ui/p_losses.py": {
-      "checksum": "ffe1781795e81dcf8f96a105ba6ec1d1"
+      "checksum": "58528f10bc10c8a5196252273226ea72"
     },
     "rmsc/ui/p_plt.py": {
-      "checksum": "ec6865624418b215131c3143104df544"
+      "checksum": "17e09eca94f3f68de8ac5d6e18dea1b1"
     },
     "rmsc/ui/p_report.py": {
       "checksum": "d25d355bc9c7e4f4336149ad3954ca86"
     },
     "rmsc/ui/p_results.py": {
-      "checksum": "c02f89333e23cd639b34bee6051af254"
+      "checksum": "21995e336d52408f9ca20e05d22010cf"
     },
     "rmsc/ui/p_run.py": {
-      "checksum": "1a14cf3b2eec7777eb484cba7ebb0153"
+      "checksum": "16169fcbaddeb739a7a2cf29a61dc4fa"
     },
     "rmsc/ui/p_saved.py": {
       "checksum": "1e6279d8cc66703b53a013da8d849fd6"
     },
     "rmsc/ui/p_tail.py": {
-      "checksum": "2f1e1db35137471a668a1d71f4cd648d"
+      "checksum": "c5c375a3469866eb5b635478a7bec6d1"
+    },
+    "rmsc/ui/style.py": {
+      "checksum": "d5809e975c3feadcc27df6705a98337b"
     }
   },
   "environment": {

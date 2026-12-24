@@ -5,7 +5,7 @@ primaryColor = "#00183E"
 backgroundColor = "#FFFFFF"
 secondaryBackgroundColor = "#F6F8FB"
 textColor = "#00183E"
-font = "sans serif"
+font = "'Segoe UI Variable Text', 'Segoe UI', -apple-system, 'Helvetica Neue', Arial, sans-serif"
 
 [client]
 toolbarMode = "viewer"

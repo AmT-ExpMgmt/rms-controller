@@ -39,10 +39,10 @@ def _analyses(conn: C.Conn) -> None:
     c1, c2 = st.columns(2)
     names_txt = c1.text_area("Names (one per line)", key="del_names", height=110, placeholder="Test_*\nQuote_1: PORTFOLIO*", help="Matches the analysis name. Several lines = any of them. " + WILDCARD_HELP)
     ids_txt = c2.text_area("Analysis IDs (any layout)", key="del_ids", height=110, placeholder="2889629, 2888000\n74262", help="Matches the long analysisId or the short appAnalysisId.")
-    m1, m2 = st.columns([1.3, 3])
+    m1, m2 = st.columns([1.3, 3], vertical_alignment="center")
     mode = m1.selectbox("Name match", S.MODES, key="del_mode")
     m2.caption("A row is selected when its name matches OR its ID is listed. The filters below then narrow it down (AND). " + WILDCARD_HELP)
-    f1, f2, f3, f4 = st.columns(4)
+    f1, f2, f3, f4 = st.columns(4, vertical_alignment="bottom")
     edms = f1.multiselect("Only in EDM", sorted(df["exposureName"].dropna().astype(str).unique()) if "exposureName" in df else [], key="del_edm")
     perils = f2.multiselect("Only peril", sorted(df["peril"].dropna().astype(str).unique()) if "peril" in df else [], key="del_peril")
     users = f3.multiselect("Only created by", sorted(df["username"].dropna().astype(str).unique()) if "username" in df else [], key="del_user")
@@ -118,7 +118,7 @@ def _analyses(conn: C.Conn) -> None:
 
 def _edms(conn: C.Conn) -> None:
     st.warning("Deleting an EDM removes its accounts, locations, portfolios and the analyses that were run on it.")
-    c1, c2, c3 = st.columns([2.4, 1.4, 1.6])
+    c1, c2, c3 = st.columns([2.4, 1.4, 1.6], vertical_alignment="bottom")
     mx = c2.number_input("Max to read (0 = all)", min_value=0, value=0, step=1000, key="del_edm_max")
     if c3.button("Refresh EDMs from RMS" if ss.get("edms_df") is not None else "Load EDMs from RMS", type="primary" if ss.get("edms_df") is None else "secondary", key="del_edm_load", **C.STRETCH) \
             and C.need_key(conn, "risk"):

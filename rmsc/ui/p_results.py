@@ -22,26 +22,25 @@ def _parse_events(text: str) -> dict:
     return ev
 
 
-def _fetch(conn: C.Conn, aid: str, persps: list, want_rds: bool, events: dict, want_detail: bool, bar) -> dict:
-    rd = conn.risk()
+def _fetch(rd, aid: str, persps: list, want_rds: bool, events: dict, want_detail: bool, say) -> dict:
     meta, why = rd.get_meta_ex(aid)
     if not meta:
         return {"error": "Could not read the analysis. " + why}
     aid = g(meta, "analysisId") or aid
     out = {"aid": aid, "meta": meta, "errors": [], "ep": {}, "stats": {}, "rds": {}, "top": {}, "rds_events": events}
-    bar.progress(0.15, text=f"{aid}: EP curves and statistics")
+    say(0.15, f"{aid}: EP curves and statistics")
     r = rd.ep_and_stats(aid, meta, persps)
     out["ep"], out["stats"] = r["ep"], r["stats"]
     out["errors"] += r["errors"]
     is_group = g(meta, "isGroup").lower() == "true" or "group" in g(meta, "engineType").lower()
     lmap = {}
     if want_detail and not is_group:
-        bar.progress(0.35, text=f"{aid}: reading the EDM locations")
+        say(0.35, f"{aid}: reading the EDM locations")
         edm_id, _how = rd.resolve_edm(meta)
         if edm_id:
             lmap, _err = rd.location_details(edm_id)
     for i, p in enumerate(persps):
-        bar.progress(0.45 + 0.5 * i / max(len(persps), 1), text=f"{aid}: {p} top locations and RDS")
+        say(0.45 + 0.5 * i / max(len(persps), 1), f"{aid}: {p} top locations and RDS")
         if is_group:
             out["errors"].append(f"Top locations {p}: grouped analyses have no location-level results.")
         else:
@@ -67,12 +66,12 @@ def _fetch(conn: C.Conn, aid: str, persps: list, want_rds: bool, events: dict, w
 def render(conn: C.Conn) -> None:
     C.title("View results", "EP curves, statistics, RDS events and the top 10 locations for any analysis, by perspective.")
     ids = C.pick_analyses(conn, "rs", multi=True, height=240)
-    c1, c2 = st.columns([1.4, 2])
+    c1, c2 = st.columns([1.4, 2], vertical_alignment="bottom")
     persps = c1.multiselect("Perspectives", [p[0] for p in PERSPECTIVES], default=["GU", "GR", "RL"], key="rs_persp", format_func=lambda c: f"{c} - {PNAME[c]}")
     with c2:
         o1, o2 = st.columns(2)
         want_rds = o1.checkbox("Include RDS events", value=True, key="rs_rds")
-        want_detail = o2.checkbox("Add address and TIV to the top locations (reads the EDM - slower)", value=False, key="rs_detail")
+        want_detail = o2.checkbox("Add address and TIV (slower)", value=False, key="rs_detail", help="For the top locations. Reads the EDM's locations.")
     with st.expander("RDS events"):
         st.caption("The built-in events are always included. Add more, one per line:  eventId, name")
         extra = st.text_area("More RDS events", key="rs_events", height=80, placeholder="15669240, Quebec EQ 100yr")
@@ -85,12 +84,7 @@ def render(conn: C.Conn) -> None:
         return
     if st.button(f"Get results for {len(ids)} analysis(es)", type="primary", key="rs_go") and C.need_key(conn, "risk"):
         events = _parse_events(extra)
-        bar = st.progress(0.0, text="Starting...")
-        res = {}
-        for n, aid in enumerate(ids):
-            res[aid] = _fetch(conn, aid, persps, want_rds, events, want_detail, bar)
-            bar.progress((n + 1) / len(ids), text=f"{n + 1} of {len(ids)} done")
-        bar.empty()
+        res = dict(zip(ids, C.run_many(conn, ids, lambda rd, aid, say: _fetch(rd, aid, persps, want_rds, events, want_detail, say), lambda aid, why: {"error": why})))
         ss["rs_res"] = {"data": res, "persps": persps}
         ss.pop("rs_pick", None)
     _show()

@@ -9,7 +9,6 @@ import streamlit as st
 from .. import charts, exports
 from .. import layer as Y
 from .. import terms as D
-from ..config import redact
 from . import common as C
 
 ss = st.session_state
@@ -82,15 +81,7 @@ def render(conn: C.Conn, ids: list) -> None:
 
 
 def _read(conn: C.Conn, ids: list, account: str, persp: str, by_site: bool) -> None:
-    bar, reads = st.progress(0.0, text="Starting..."), []
-    for k, i in enumerate(ids):
-        try:
-            reads.append(Y.read_one(conn.risk(), i, account, persp, lambda f, t, k=k: bar.progress(min((k + f) / len(ids), 1.0), text=t), by_site))
-        except Exception as exc:                                                  # noqa: BLE001 - one analysis must not lose the others
-            reads.append({"Analysis ID": str(i), "Analysis Name": "", "Peril": "", "Engine": "", "Currency": "", "code": "", "tag": "", "hd": False, "notes": [], "rows": pd.DataFrame(), "weight": 0.0, "aal": None,
-                          "loc_aal": None, "gross_aal": None, "tiv": None, "route": "", "number": "", "name": "", "sites": pd.DataFrame(), "site_rows": pd.DataFrame(), "site_why": "",
-                          "problem": redact(f"{type(exc).__name__}: {exc}", conn.risk_key)[:300]})
-    bar.empty()
+    reads = C.run_many(conn, ids, lambda rd, i, say: Y.read_one(rd, i, account, persp, say, by_site), Y.not_read)
     ss["ly_loaded"] = {"reads": reads, "account": account, "persp": persp, "ids": list(ids)}
 
 
@@ -225,5 +216,8 @@ def _show(held: dict, main: tuple, more: str, together: bool) -> None:
             C.dataframe(d, hide_index=True, column_config=_cfg(d), **C.STRETCH)
     curves = pd.concat([d.assign(Peril=k) for k, d in r["curves"].items()] + [d.assign(Peril=k, Layer="Whole account") for k, d in eps[key].items()], ignore_index=True)[["Peril", "Layer", "Curve", "Return period", "Loss"]]
     book = {"Layers": table, "Terms": used, "Not included": left_out, "EP curves": curves, "Events": r["events"], "Checks": checks}
-    C.downloads("Dynamic layer", held["account"], {f"dynamic_layer_{exports.slug(one['number'])}_{exports.stamp()}.xlsx": exports.xlsx_bytes(book)},
+    sig = (key, held["persp"], tuple(layers))                                   # the file is made again only when the figures are
+    if held.get("book", (None,))[0] != sig:
+        held["book"] = (sig, {f"dynamic_layer_{exports.slug(one['number'])}_{exports.stamp()}.xlsx": exports.xlsx_bytes(book)})
+    C.downloads("Dynamic layer", held["account"], held["book"][1],
                 {"analyses": held["ids"], "account": held["account"], "start": held["persp"], "terms": {k: t.text for k, t in terms.items() if t}, "layers": [t.name for t in layers]}, key="ly_dl")

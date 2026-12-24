@@ -38,10 +38,10 @@ def render(conn: C.Conn, ids: Optional[list] = None) -> None:
     if ids is None:
         C.title("AAL and location information", "Pick analyses; get every location with its address, TIV and the AAL for each peril side by side.")
         ids = C.pick_analyses(conn, "la")
-    a, b, c, d, e = st.columns([1.1, 1.2, 1.7, 2.1, 1.6])
+    a, b, c, d, e = st.columns([1.1, 1.3, 1.7, 1.5, 1.7], vertical_alignment="bottom")
     persps = a.multiselect("Perspectives", PERSPECTIVE_CODES, default=["GR"], key="la_persp",
                            help="Each must have been saved by the analysis's output profile. One AAL column per peril, sub-peril and perspective.")
-    max_rows = b.number_input("Locations per analysis (0 = all)", min_value=0, value=0, step=1000, key="la_rows",
+    max_rows = b.number_input("Max locations (0 = all)", min_value=0, value=0, step=1000, key="la_rows",
                               help="Set a number to get just the largest AALs, quickly. The check against RMS needs every location, so it is skipped then.")
     join_label = c.selectbox("Join on", list(JOIN_OPTIONS), key="la_join",
                              help="How an AAL row is matched to its location in the EDM, and to the same location in other analyses (the FF and SS ones too).\n\n"
@@ -50,9 +50,9 @@ def render(conn: C.Conn, ids: Optional[list] = None) -> None:
                                   "differ. If RMS does not return the number on the AAL rows it is taken from the EDM. A row whose number differs from the EDM's number "
                                   "for the same ID is never guessed at - it is left unjoined and counted in the log.")
     join_on = JOIN_OPTIONS[join_label]
-    details = d.checkbox("Add address, TIV and coordinates from the EDM", value=True, key="la_details",
+    details = d.checkbox("Add address and TIV", value=True, key="la_details",
                          help="Reads every location in the EDM, which is the slow part for a big EDM. Untick it for a quick AAL-only list (no TIV, so no loss rate).")
-    refresh = e.checkbox("Re-read the EDM locations", value=False, key="la_refresh", disabled=not details,
+    refresh = e.checkbox("Re-read EDM locations", value=False, key="la_refresh", disabled=not details,
                          help="The EDM's locations are kept for 10 minutes so a second run is quick. Tick this after the EDM has been changed (for example geocoded).")
     with st.expander("Total AAL, loss rate and the check against RMS"):
         x1, x2, x3 = st.columns(3)

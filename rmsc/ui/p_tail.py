@@ -34,14 +34,8 @@ def render(conn: C.Conn, ids: Optional[list] = None, by: str = "account") -> Non
     else:
         st.caption(f"{len(ids)} analysis(es), each on its own. The analysis must have been run with an output profile that saves event losses by policy or account; if not, this says so.")
         if st.button("Find the accounts" if by == "account" else "Find the policies", type="primary", key=f"{k_}_go") and C.need_key(conn, "risk"):
-            bar, res = st.progress(0.0, text="Starting..."), []
-            for k, i in enumerate(ids):
-                try:
-                    res.append(tail_drivers(conn.risk(), i, persp, float(rp), BASIS[basis], int(top_n), lambda f, t, k=k: bar.progress((k + f) / len(ids), text=t)))
-                except Exception as exc:                                          # noqa: BLE001 - one analysis must not lose the others
-                    res.append({"Analysis ID": str(i), "Analysis Name": "", "Peril": "", "Engine": "", "Currency": "", "basis": BASIS[basis], "notes": [], "df": pd.DataFrame(),
-                                "problem": redact(f"{type(exc).__name__}: {exc}", conn.risk_key)[:300]})
-            bar.empty()
+            res = C.run_many(conn, ids, lambda rd, i, say: tail_drivers(rd, i, persp, float(rp), BASIS[basis], int(top_n), say),
+                             lambda i, why: {"Analysis ID": str(i), "Analysis Name": "", "Peril": "", "Engine": "", "Currency": "", "basis": BASIS[basis], "notes": [], "df": pd.DataFrame(), "problem": why})
             summ, stamp = summary_frame(res, rp), exports.stamp()
             sheets = {"Summary": summ, **{f"{r['Peril'] or 'Analysis'} {r['Analysis ID']}": r["df"] for r in res if len(r["df"])}}
             ss[f"{k_}_result"] = {"by": by, "res": res, "rp": rp, "persp": persp, "ids": ids, "files": {f"{'pml_by_account' if by == 'account' else 'tvar_by_policy'}_{rp}_{stamp}.xlsx": exports.xlsx_bytes(sheets)}}

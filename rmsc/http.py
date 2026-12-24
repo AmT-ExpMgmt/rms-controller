@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import time
+from http.cookiejar import DefaultCookiePolicy
 from typing import Callable, NamedTuple, Optional
 
 import requests
@@ -49,6 +50,7 @@ class Http:
         self._s = None
         if self._transport is None:
             self._s = requests.Session()
+            self._s.cookies.set_policy(DefaultCookiePolicy(allowed_domains=[]))         # shared by everyone using the app: no cookie may carry over
             ad = HTTPAdapter(pool_connections=32, pool_maxsize=32)
             self._s.mount("https://", ad)
             self._s.mount("http://", ad)

@@ -256,9 +256,10 @@ def account_aal(rd, requests_: list, progress: Optional[Callable[[float, str], N
         else:
             e = next(iter(found))
             say(0.80 + 0.18 * k / max(1, acc["EDM Name"].nunique()), f"{name}: reading the accounts")
-            accounts, info["Account problem"] = read_accounts(rd, e)
+            accounts, info["Account problem"] = rd.once(("accounts", e), lambda e=e: read_accounts(rd, e))
             say(0.85 + 0.13 * k / max(1, acc["EDM Name"].nunique()), f"{name}: reading the policies and premiums")
-            pol, info["Premium problem"] = read_policies(rd, e)
+            pol, info["Premium problem"] = rd.once(("policies", e), lambda e=e: read_policies(rd, e))
+            pol = pol.copy()
         a = part["Account ID"].map(lambda i: accounts.get(i, {}))
         part["Account Number"] = [d.get("number", "") if i else UNMATCHED for d, i in zip(a, part["Account ID"])]
         part["Account Name"] = [d.get("name", "") for d in a]

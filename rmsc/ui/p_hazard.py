@@ -46,8 +46,7 @@ def _edm_picker(conn: C.Conn, key: str):
     """Choose an EDM from the loaded list (loads it first if needed). -> {'id', 'name'} or None."""
     df = ss.get("edms_df")
     if df is None or df.empty:
-        st.info("The EDMs have not been loaded yet.")
-        if st.button("Load EDMs from RMS", type="primary", key=f"{key}_load") and C.need_key(conn, "risk"):
+        if C.load_card("Your EDMs are not loaded yet", "They are read once and then shared by every screen.", "Load EDMs from RMS", f"{key}_load") and C.need_key(conn, "risk"):
             load_edms(conn, None)
             st.rerun()
         return None

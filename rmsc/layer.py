@@ -393,6 +393,12 @@ def find_account(df: pd.DataFrame, text: str) -> tuple:
     return df.iloc[0:0], f"account '{text}' has no loss in this analysis" + (f". Did you mean {', '.join(list(dict.fromkeys(near))[:5])}?" if len(near) else "")
 
 
+def not_read(analysis_id, why: str) -> dict:
+    """What read_one returns, for an analysis that could not be read."""
+    return {"Analysis ID": str(analysis_id), "Analysis Name": "", "Peril": "", "Engine": "", "Currency": "", "code": "", "tag": "", "hd": False, "problem": why, "notes": [], "rows": pd.DataFrame(), "weight": 0.0, "aal": None,
+            "loc_aal": None, "gross_aal": None, "tiv": None, "route": "", "number": "", "name": "", "sites": pd.DataFrame(), "site_rows": pd.DataFrame(), "site_why": ""}
+
+
 def read_one(rd, analysis_id, account: str, perspective: str = "GU", say: Callable = lambda f, t: None, by_site: bool = True) -> dict:
     """One analysis -> {'Analysis ID', 'Analysis Name', 'Peril', 'code', 'tag', 'hd', 'Currency', 'problem', 'notes', 'rows', 'weight', 'aal', 'loc_aal', 'gross_aal', 'tiv', 'route', 'number', 'name',
     'sites': the account's locations, 'site_rows': their event losses (empty when RMS has none), 'site_why': why it is empty}."""

@@ -7,6 +7,7 @@ import inspect
 import io
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Optional
 
@@ -15,6 +16,7 @@ import streamlit as st
 
 from .. import analyses as an
 from .. import exports
+from .. import http as http_module
 from .. import search as S
 from ..config import DEFAULT_HOST, DISPLAY_ROWS, clean_key, env_lookup, fingerprint, redact
 from ..http import Http
@@ -50,10 +52,43 @@ class Conn:
     grouping_resource_group_id: str = ""
 
     def http(self) -> Http:
-        return Http(verify=self.verify)
+        return _http(self.verify) if http_module._TRANSPORT_OVERRIDE is None else Http(verify=self.verify)
 
     def risk(self) -> RiskData:
         return RiskData(self.http(), self.host, self.risk_key, self.resource_group_id)
+
+
+@st.cache_resource(show_spinner=False)
+def _http(verify: bool) -> Http:
+    """One set of open connections for the whole app, so a click does not start with new handshakes. Keys go with each request, never with the connection."""
+    return Http(verify=verify)
+
+
+def run_many(conn: Conn, ids: list, work, failed, workers: int = 3) -> list:
+    """work(rd, id, say) for every analysis, a few at a time, with one progress bar. They share what they read (the EDM's locations, accounts and policies).
+    failed(id, text) makes the result of one that broke, so it cannot lose the others. -> the results, in the order of ids."""
+    rd, live = conn.risk(), [(0.0, "")] * len(ids)
+
+    def one(k):
+        def say(f, t):                                                         # worker thread: only written down; the bar is drawn below, in the main thread
+            live[k] = (min(max(f, 0.0), 1.0), t)
+        try:
+            return work(rd, ids[k], say)
+        except Exception as exc:                                              # noqa: BLE001
+            return failed(ids[k], redact(f"{type(exc).__name__}: {exc}", conn.risk_key)[:300])
+    bar, pool = st.progress(0.0, text="Starting..."), ThreadPoolExecutor(max_workers=workers)
+    try:
+        futs = [pool.submit(one, k) for k in range(len(ids))]
+        while True:
+            done = sum(f.done() for f in futs)
+            text = next((t for (_f, t), f in zip(live, futs) if t and not f.done()), "Finishing...")
+            bar.progress(sum(1.0 if f.done() else x for (x, _t), f in zip(live, futs)) / len(ids), text=text + (f"  ({done} of {len(ids)} done)" if len(ids) > 1 else ""))
+            if done == len(futs):
+                return [f.result() for f in futs]
+            time.sleep(0.12)
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+        bar.empty()
 
 
 # ---------------------------------------------------------------------------------------------- settings and saved keys
@@ -233,6 +268,8 @@ def dataframe(df: pd.DataFrame, max_rows: int = DISPLAY_ROWS, **kw):
     if df is not None and len(df) > max_rows:
         st.caption(f"Showing the first {max_rows:,} of {len(df):,} rows. Downloads have every row.")
         df = df.head(max_rows)
+    if df is not None and isinstance(kw.get("height"), int):                    # a short table is not padded with empty rows
+        kw["height"] = min(kw["height"], 38 + 35 * max(len(df), 1))
     return st.dataframe(arrow_safe(df), **kw)
 
 
@@ -391,25 +428,41 @@ def load_analyses(conn: Conn, max_rows: Optional[int] = None, incremental: bool 
 PICK_COLS = ["analysisId", "appAnalysisId", "analysisName", "peril", "exposureName", "engineType", "isGroup", "analysisStatus", "username"]
 
 
+def load_card(title_text: str, sub: str, button: str, key: str) -> bool:
+    """What a screen shows before its list is read: one line, one button. -> pressed."""
+    with st.container(key=f"{key}_emptybox"):
+        st.markdown(f'<div class="empty"><b>{_html.escape(title_text)}</b><span>{_html.escape(sub)}</span></div>', unsafe_allow_html=True)
+        return st.columns([2, 1.4, 2])[1].button(button, type="primary", key=key, **STRETCH)
+
+
 def analyses_loader(conn: Conn, key: str) -> Optional[pd.DataFrame]:
     """The load / refresh controls. Returns the held analyses (or None)."""
     held = cached_analyses(conn)
-    c1, c2, c3, c4 = st.columns([2.4, 1.2, 1.4, 1.4])
-    mx = c2.number_input("Max to read (0 = all)", min_value=0, value=0, step=1000, key=f"{key}_max", help="Newest analyses are read first.")
     if held is None:
-        if c3.button("Load analyses from RMS", key=f"{key}_load", type="primary", **STRETCH) and need_key(conn, "risk"):
-            load_analyses(conn, int(mx) or None)
-    else:
-        if c3.button("Check for new", key=f"{key}_new", **STRETCH, help="Reads only analyses newer than the ones already held."):
-            load_analyses(conn, None, incremental=True)
-        if c4.button("Reload all", key=f"{key}_reload", **STRETCH):
-            load_analyses(conn, int(mx) or None)
-    held = cached_analyses(conn)
-    if held is None:
-        c1.caption("Not loaded yet.")
-        return None
+        slot = st.empty()
+        with slot.container():
+            with st.container(key=f"{key}_emptybox"):
+                st.markdown('<div class="empty"><b>Your analyses are not loaded yet</b><span>They are read once and then shared by every screen.</span></div>', unsafe_allow_html=True)
+                _l, a, b, _r = st.columns([2, 1.7, 1, 2])
+                go = a.button("Load analyses from RMS", key=f"{key}_load", type="primary", **STRETCH)
+                with b.popover("Options", **STRETCH):
+                    mx = st.number_input("Newest to read (0 = all)", min_value=0, value=0, step=1000, key=f"{key}_max")
+        if go and need_key(conn, "risk") and load_analyses(conn, int(mx) or None) is not None:
+            slot.empty()
+        held = cached_analyses(conn)
+        if held is None:
+            return None
+    line = st.empty()
+    c1, c2, c3 = line.columns([5, 1.3, 1], vertical_alignment="center")
+    if c2.button("Check for new", key=f"{key}_new", **STRETCH, help="Reads only analyses newer than the ones already held."):
+        load_analyses(conn, None, incremental=True)
+    with c3.popover("Reload", **STRETCH):
+        again = st.number_input("Newest to read (0 = all)", min_value=0, value=0, step=1000, key=f"{key}_max2")
+        if st.button("Reload all", key=f"{key}_reload", type="primary", **STRETCH):
+            load_analyses(conn, int(again) or None)
+    held = cached_analyses(conn) or held
     extra = f", {held['new']} new" if held.get("new") else ""
-    c1.caption(f"{len(held['df']):,} analyses, newest first - loaded {held['when']} in {held['seconds']} s{extra}")
+    c1.caption(f"{len(held['df']):,} analyses, newest first. Read {held['when']}{extra}")
     return held["df"]
 
 
@@ -432,34 +485,37 @@ def _keep_valid(key: str, options: list) -> None:
 def search_controls(df: pd.DataFrame, key: str, *, sort: bool = True, filters: bool = True) -> tuple:
     """The search box, the 'Match' choice, a sort and the column filters for the analyses list. -> (rows that match, the parsed query).
     The widgets are keyed <key>_q, _mode, _sort, _edm, _peril, _user, _status, _engine, _kind, _usedates, _from, _to."""
-    c1, c2, c3 = st.columns([4, 1.3, 1.7])
+    c1, c2, c3 = st.columns([5, 1.2, 1.7], vertical_alignment="bottom")
     text = c1.text_input("Search name, EDM, peril, user or ID", key=f"{key}_q", placeholder=SEARCH_PLACEHOLDER,
                          help="Every word must match. * ? and % are wildcards (Quote* starts with Quote), -word leaves it out, a|b means either, "
-                              'edm:Prop* looks in one field, "two words" keeps them together. Open "Search tips" for the full list.')
-    mode = c2.selectbox("Match", S.MODES, key=f"{key}_mode", help="How a plain word is matched. A word with * ? or % always has to match the whole value.")
+                              'edm:Prop* looks in one field, "two words" keeps them together. The full list is under Filters.')
     how = c3.selectbox("Sort", list(S.SORTS), format_func=S.SORTS.get, key=f"{key}_sort") if sort else "newest"
-    with st.expander("Search tips"):
-        st.markdown(S.SYNTAX_HELP)
     opts = {}
+    on = sum(bool(ss.get(f"{key}_{n}")) for n in ("edm", "peril", "user", "status", "engine", "usedates")) + (ss.get(f"{key}_kind", KIND_CHOICES["all"]) != KIND_CHOICES["all"])
+    panel = c2.popover(f"Filters ({on})" if on else "Filters", **STRETCH)
+    mode = panel.selectbox("Match words that", S.MODES, key=f"{key}_mode", help="A word with * ? or % always has to match the whole value.")
     if filters:
-        fac = S.facets(df)
+        kept = ss.get("_facets")                                              # the choices change only when the list does
+        fac = kept[1] if kept and kept[0] is df else S.facets(df)
+        ss["_facets"] = (df, fac)
         names = {"edm": "edms", "peril": "perils", "user": "users", "status": "statuses", "engine": "engines"}
         for n, f in names.items():
             _keep_valid(f"{key}_{n}", fac[f])
-        with st.expander("Filters", expanded=any(ss.get(f"{key}_{n}") for n in names) or ss.get(f"{key}_kind", KIND_CHOICES["all"]) != KIND_CHOICES["all"]
-                         or bool(ss.get(f"{key}_usedates"))):
+        with panel:
             a, b, c = st.columns(3)
             opts["edms"] = a.multiselect("EDM", fac["edms"], key=f"{key}_edm")
             opts["perils"] = b.multiselect("Peril", fac["perils"], key=f"{key}_peril")
             opts["users"] = c.multiselect("Created by", fac["users"], key=f"{key}_user")
-            d, e, f = st.columns(3)
+            d, e = st.columns(2)
             opts["statuses"] = d.multiselect("Status", fac["statuses"], key=f"{key}_status")
             opts["engines"] = e.multiselect("Engine", fac["engines"], key=f"{key}_engine")
-            kind_label = f.radio("Show", list(KIND_CHOICES.values()), horizontal=True, key=f"{key}_kind")
+            kind_label = st.radio("Show", list(KIND_CHOICES.values()), horizontal=True, key=f"{key}_kind")
             opts["kind"] = next(k for k, v in KIND_CHOICES.items() if v == kind_label)
             if st.checkbox("Limit by created date", key=f"{key}_usedates"):
                 g1, g2 = st.columns(2)
                 opts["created_from"], opts["created_to"] = g1.date_input("From", key=f"{key}_from"), g2.date_input("To", key=f"{key}_to")
+    with panel.expander("Search tips"):
+        st.markdown(S.SYNTAX_HELP)
     view, q = S.filter_analyses(df, text, mode, sort=how, **opts)
     if q.error:
         st.warning(q.error)
@@ -482,25 +538,28 @@ def pick_analyses(conn: Conn, key: str, multi: bool = True, height: int = 300) -
         table = shown[[c for c in PICK_COLS if c in shown.columns]].copy()
         table.insert(0, "Created", created_text(shown))
         ev = st.dataframe(arrow_safe(table), hide_index=True, on_select="rerun", selection_mode="multi-row" if multi else "single-row", key=f"{key}_tbl",
-                          height=height, column_config=numeric_cfg(table), **STRETCH)
+                          height=min(height, 38 + 35 * max(len(table), 1)), column_config=numeric_cfg(table), **STRETCH)
         rows = list(getattr(getattr(ev, "selection", None), "rows", []) or [])
         ids = [str(shown.iloc[i]["analysisId"]) for i in rows if i < len(shown)]
+        left, right = st.columns([1.2, 2], vertical_alignment="bottom") if multi else (None, None)
         if multi and len(view):
             more = len(view) > SELECT_ALL_MAX
-            if st.checkbox(f"Use all {len(view):,} matching analyses" + (f" (the first {SELECT_ALL_MAX})" if more else ""), key=f"{key}_all",
+            if left.checkbox(f"Use all {len(view):,} matching analyses" + (f" (the first {SELECT_ALL_MAX})" if more else ""), key=f"{key}_all",
                            help="Takes every analysis the search and filters show, instead of ticking rows."):
                 every = [str(i) for i in view["analysisId"].head(SELECT_ALL_MAX)]
                 ids = list(dict.fromkeys(ids + every))
                 if more:
                     st.warning(f"{len(view):,} analyses match; only the first {SELECT_ALL_MAX} are used. Narrow the search to choose which.")
     if multi:
-        pasted = st.text_input("...or paste analysis IDs (long analysisId, or the short appAnalysisId)", key=f"{key}_paste", placeholder="2889629, 2888000")
+        pasted = (right if df is not None and not df.empty else st).text_input("Or paste analysis IDs, long or short", key=f"{key}_paste", placeholder="2889629, 2888000")
         long_ids = set(df["analysisId"].astype(str)) if df is not None and "analysisId" in df else set()
         short = dict(zip(df["appAnalysisId"].astype(str), df["analysisId"].astype(str))) if df is not None and "appAnalysisId" in df else {}
         for i in an.parse_ids(pasted):
             i = short[i] if i not in long_ids and i in short else i
             if i not in ids:
                 ids.append(i)
+        if ids:
+            st.markdown(f'<span class="sel"><i class="lamp on"></i>{len(ids):,} selected</span>', unsafe_allow_html=True)
     return ids
 
 

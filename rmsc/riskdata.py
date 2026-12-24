@@ -312,6 +312,35 @@ class RiskData:
         self.rg_source = "set explicitly" if self._rg else ""
         self.detail_sources: dict = {}
         self.last_sort = ""
+        self._memo: dict = {}                                                   # answers kept for the life of this object, which is one press of a button
+        self._memo_lock = threading.Lock()
+        self._ahead: dict = {}
+        self._pool: Optional[ThreadPoolExecutor] = None
+
+    # ------------------------------------------------------------------------------------------ doing things once, and ahead of time
+    def once(self, key: tuple, fn: Callable):
+        """fn() the first time, its answer after that. Two threads asking for the same thing: the second waits for the first instead of reading it again."""
+        with self._memo_lock:
+            slot = self._memo.setdefault(key, {"lock": threading.Lock()})
+        with slot["lock"]:
+            if "value" not in slot:
+                slot["value"] = fn()
+            return slot["value"]
+
+    def look_ahead(self, analysis_id, perspectives: list, max_rows: Optional[int] = None) -> None:
+        """Starts reading an analysis and its location AAL in the background, because it is next in line. get_meta_ex and location_aal pick the answer up."""
+        aid = str(analysis_id).strip()
+        if ("meta", aid) in self._ahead:
+            return
+        self._pool = self._pool or ThreadPoolExecutor(max_workers=6)
+        meta = self._ahead[("meta", aid)] = self._pool.submit(self._get_meta_ex, aid)
+
+        def rows(persp):
+            m = meta.result()[0]
+            usable = m and g(m, "analysisId") == aid and g(m, "isGroup").lower() != "true" and "group" not in g(m, "engineType").lower() and (g(m, "analysisStatus") or "Analyzed").lower() == "analyzed"
+            return self._location_aal(aid, persp, LOCATION_PAGE, max_rows) if usable else None
+        for p in perspectives:
+            self._ahead[("aal", aid, p, max_rows)] = self._pool.submit(rows, p)
 
     # ------------------------------------------------------------------------------------------ plumbing
     def resource_group_id(self) -> str:
@@ -394,6 +423,14 @@ class RiskData:
         """Every location of an EDM as {locationId: tuple in DETAIL_FIELDS order}. Each page is reduced to that compact form as it arrives.
         A COMPLETE read is kept for a few minutes (LocationCache) and reused; fresh=True ignores and replaces it.
         self.detail_sources[edm id] says where the answer came from. -> (dict, error text)."""
+        if max_rows or fresh:
+            return self._location_details(exposure_id, max_rows, progress, workers, fresh)
+        with self._memo_lock:
+            lock = self._memo.setdefault(("locations", str(exposure_id)), {"lock": threading.Lock()})["lock"]
+        with lock:                                                              # a second analysis on the same EDM waits, then finds the saved copy
+            return self._location_details(exposure_id, None, progress, workers, False)
+
+    def _location_details(self, exposure_id, max_rows, progress, workers: int, fresh: bool) -> tuple:
         ck = LocationCache.key(self.host, self.key, exposure_id)
         if not max_rows and not fresh:
             hit = LOCATIONS.get(ck)
@@ -422,6 +459,10 @@ class RiskData:
     # ------------------------------------------------------------------------------------------ one analysis
     def get_meta_ex(self, analysis_id) -> tuple:
         """-> (meta dict or None, reason). A short appAnalysisId that is not a platform id is looked up and followed."""
+        ready = self._ahead.pop(("meta", str(analysis_id).strip()), None)
+        return ready.result() if ready is not None else self._get_meta_ex(analysis_id)
+
+    def _get_meta_ex(self, analysis_id) -> tuple:
         aid = str(analysis_id).strip()
         r = self.http.get(f"{self.base}/analyses/{aid}", self.key)
         if r.status == 200:
@@ -476,6 +517,11 @@ class RiskData:
     def location_aal(self, analysis_id, perspective: str, limit: int = LOCATION_PAGE, max_rows: Optional[int] = None,
                      progress=None, workers: int = WORKERS) -> tuple:
         """Location-level AAL, largest first. -> (items, error)."""
+        ready = self._ahead.pop(("aal", str(analysis_id), perspective, max_rows), None) if limit == LOCATION_PAGE else None
+        got = ready.result() if ready is not None else None
+        return got if got is not None else self._location_aal(analysis_id, perspective, limit, max_rows, progress, workers)
+
+    def _location_aal(self, analysis_id, perspective: str, limit: int = LOCATION_PAGE, max_rows: Optional[int] = None, progress=None, workers: int = WORKERS) -> tuple:
         url = f"{self.base}/analyses/{analysis_id}/location-aal?perspectiveCode={perspective}&sort=aal%20DESC"
 
         def page(offset, size):
