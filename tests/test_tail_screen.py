@@ -102,39 +102,39 @@ def test_change_view():
 def test_dynamic_layer_view():
     at = go("policy")
     at.radio(key="ls_view").set_value("Dynamic layer").run()
-    assert "Type the account number" in at.info[0].value
+    assert "Type an account number" in at.info[0].value
     at.text_input(key="ly_acc").set_value("ACC10").run()
     at.button(key="ly_go").click().run()
     assert not at.exception, at.exception[0].value
     box = lambda k: at.text_input(key=k)                                       # noqa: E731
     assert not at.error and [box(k).value for k in ("ly_lim", "ly_att", "ly_line")] == ["15,000,000", "10,000,000", "100%"]
     calls, table = at.session_state["ly_loaded"], lambda: next(d.value for d in at.dataframe if "Average loss" in d.value.columns)
-    missing = lambda: next(w.value for w in at.warning if "Not included" in w.value)                     # noqa: E731
-    assert table()["Layer"].tolist() == ["15m xs 10m"] and "likely to be too high" in missing() and "only Flood" in missing()
+    said = lambda: " ".join(w.value for w in at.warning)                         # noqa: E731
+    assert len(table()) == 1 and "likely too high" in said()
     for k, v, full in (("ly_lim", "30k", "30,000"), ("ly_att", "10K", "10,000")):
         box(k).set_value(v).run()                                                # no button: it recalculates by itself
         assert box(k).value == full
     all_of_it = table()["Average loss"].iloc[0]
     box("ly_line").set_value("40").run()
-    assert not at.exception and box("ly_line").value == "40%" and table()["Layer"].iloc[0] == "30k xs 10k, 40% line" and 0 < table()["Average loss"].iloc[0] < .41 * all_of_it
+    assert not at.exception and box("ly_line").value == "40%" and 0 < table()["Average loss"].iloc[0] < .41 * all_of_it
     at.text_area(key="ly_text").set_value("20k xs 0 50% prem 900\nnonsense").run()
     assert table()["Layer"].tolist() == ["30k xs 10k, 40% line", "20k xs 0, 50% line"] and "nonsense" in at.error[0].value
     before = table()["Average loss"].tolist()
     box("ly_flat_1").set_value("5k").run()
-    assert not at.exception and "none typed, so the loss" not in missing() and at.session_state["ly_loaded"] is calls and box("ly_flat_1").value == "5,000"
+    assert not at.exception and "likely too high" not in said() and at.session_state["ly_loaded"] is calls and box("ly_flat_1").value == "5,000"
     now = table()
-    assert (now["Average loss"] < before).all() and now["Average loss, no deductibles or sublimits"].tolist() == before
+    assert (now["Average loss"] < before).all() and now["Average loss, no terms"].tolist() == before
     box("ly_sub_1").set_value("12,000").run()
-    assert (table()["Average loss"] < now["Average loss"]).all() and "Yearly sublimits" in missing()
+    assert (table()["Average loss"] < now["Average loss"]).all() and "yearly sublimits" in said()
     box("ly_pct_1").set_value("5").run()
-    assert not at.exception and any("5% per site, at least 5k; sublimit 12k (exact)" in c.value for c in at.caption)
+    assert not at.exception and any("5% per site, at least 5k; sublimit 12k" in str(d.value.to_dict()) for d in at.dataframe)
     box("ly_sub_1").set_value("12").run()                                       # 12 what? nothing is shown until it is clear
     assert any("12M or 12K" in e.value for e in at.error) and not any("Average loss" in d.value.columns for d in at.dataframe) and box("ly_sub_1").value == "12"
     box("ly_sub_1").set_value("").run()
     box("ly_lim").set_value("0").run()                                           # the second layer is still shown, the empty box is pointed out
     assert not at.exception and any("limit of more than 0" in e.value for e in at.error)
     at.text_input(key="ly_acc").set_value("ACC20").run()
-    assert any("still account ACC10" in w.value for w in at.warning)
-    at.selectbox(key="ly_start").set_value("Gross (GR): only if RMS has no layer on the account").run()
+    assert "Still showing account ACC10" in said()
+    at.selectbox(key="ly_start").set_value("Gross (GR)").run()
     at.button(key="ly_go").click().run()
-    assert not at.exception and any("layer on top of a layer" in w.value for w in at.warning)
+    assert not at.exception and "already has a layer" in said()

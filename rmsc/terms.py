@@ -258,6 +258,13 @@ class SampledLosses:
     def __init__(self, ids: np.ndarray, rate: np.ndarray, loss: np.ndarray, before: np.ndarray):
         self.ids, self.rate, self.loss, self.before, self.n = ids, rate, loss, before, loss.shape[1]
         self.aal = float((rate * loss.mean(1)).sum())
+        self.most = float(loss.max()) if loss.size else 0.0
+
+    def exceed(self, xs) -> np.ndarray:
+        edges = np.append(np.asarray(xs, float), np.inf)                            # each sample counted at the last x it is above
+        at = np.searchsorted(edges, self.loss.ravel(), side="left")
+        w = np.bincount(at, np.repeat(self.rate / self.n, self.n), len(edges) + 1)
+        return -np.expm1(-(np.cumsum(w[::-1])[::-1][1:len(edges)]))
 
     def layer(self, t: Layer, rps=RPS) -> dict:
         out, a = empty_result(rps), t.deductible + t.excess
@@ -274,6 +281,8 @@ class SampledLosses:
             k = int(np.searchsorted(often, -np.log1p(-1 / r)))
             out["oep"][r] = t.share * float(ys[k]) if k < len(ys) else 0.0
         h = t.limit / STEPS
+        above = np.append(0.0, often)[np.searchsorted(-ys, -np.arange(STEPS) * h, side="left")]                                    # how often the layer pays more than j steps
+        out["beyond"] = np.append(-np.expm1(-above), out["exhaust"])
         cell = np.minimum((y / h).astype(int), STEPS - 1)                          # each loss split over its two nearest grid points, which keeps the mean
         up = y / h - cell
         mass = np.bincount(cell, wy * (1 - up), STEPS + 1) + np.bincount(cell + 1, wy * up, STEPS + 1)
@@ -322,10 +331,8 @@ def notes(reads: list, terms: dict) -> list:
     for r in reads:
         t = terms.get(r["Analysis ID"]) or Terms()
         if method(r, t) == "estimate":
-            out.append(f"**{' '.join(x for x in (r['Peril'], r['tag']) if x)}: the {'site deductible' if t.pct else 'sublimit by state'} is an estimate, not a model result.** {r['site_why'][:1].upper() + r['site_why'][1:]}. "
-                       f"So which of the {len(r['sites']):,} sites each event hits was estimated from where they are and their average losses. In tests this was mostly within 15% of the exact answer, "
-                       "but up to 30% too low when one building takes most of the damage. A rerun that saves event losses by location makes it exact.")
+            out.append(f"**Estimate:** {' '.join(x for x in (r['Peril'], r['tag']) if x)} {'site deductible' if t.pct else 'sublimit by state'}. RMS has no losses by location for this, so it could be up to 30% too low.")
         no_tiv = int((r["sites"]["tiv"].fillna(0) <= 0).sum()) if t.pct else 0
         if no_tiv:
-            out.append(f"{no_tiv:,} site(s) have no TIV, so no % deductible was taken off them.")
+            out.append(f"{no_tiv:,} site(s) have no TIV, so no % deductible for them.")
     return out

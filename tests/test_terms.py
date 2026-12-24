@@ -105,7 +105,7 @@ def test_the_estimate_is_near_the_exact_answer(hd, places):
     for t in (D.Terms(.05), D.Terms(.05, 0, 1.5e7, ("CA",))):
         a, b = losses(r, t).layer(Y.Layer(2e7, 5e6))["aal"], losses(r, t, **none).layer(Y.Layer(2e7, 5e6))["aal"]
         assert a < gross and b < gross and b == pytest.approx(a, rel=.15), (gross, a, b)
-    assert D.method(dict(r, **none), t) == "estimate" and "estimate" in D.notes([dict(r, **none)], {"1": t})[0] and not D.notes([r], {"1": t})
+    assert D.method(dict(r, **none), t) == "estimate" and "Estimate" in D.notes([dict(r, **none)], {"1": t})[0] and not D.notes([r], {"1": t})
 
 
 def test_one_site_is_exact_without_site_losses():
@@ -173,4 +173,19 @@ def test_end_to_end(by_site):
     assert D.method(r, D.Terms(.05)) == ("exact" if by_site else "estimate") and ("no event losses by location" in r["site_why"]) != by_site
     before = Y.results(Y.group([dict(r)])[0], [Y.Layer(3e4, 1e4)])
     now = Y.results(D.apply(Y.group([dict(r)])[0], {"1": D.Terms(5.0)}), [Y.Layer(3e4, 1e4)], None, before)["table"].iloc[0]       # 500% of a tiny TIV
-    assert 0 < now["Average loss"] < now["Average loss, no deductibles or sublimits"] == before["table"]["Average loss"].iloc[0]
+    assert 0 < now["Average loss"] < now["Average loss, no terms"] == before["table"]["Average loss"].iloc[0]
+
+
+def test_curves_after_terms():
+    r = world([LA] * 4 + [FL] * 4)
+    m = losses(r, D.Terms(1e-12))
+    xs = np.geomspace(1e4, 5e7, 30)
+    direct = np.array([1 - np.exp(-(m.rate[:, None] / m.n * (m.loss > x)).sum()) for x in xs])
+    assert m.exceed(xs) == pytest.approx(direct)
+    grp = Y.group([dict(r)])[0]
+    f = Y.ep_frames(grp, D.apply(grp, {"1": D.Terms(.05)}))["Earthquake"].pivot(index="Return period", columns="Curve", values="Loss")
+    assert (f["After terms"] <= f["Before terms"] * 1.02).all() and f["After terms"].loc[250] < .95 * f["Before terms"].loc[250]
+    for x in (Y.DlmLosses(r["rows"]), m):                                         # the grid the all-perils curve is made from agrees with the layer's own curve
+        y = x.layer(Y.Layer(2e7, 5e6), Y.CURVE_RPS)
+        f = -np.log1p(-y["beyond"])
+        assert [Y.steps_at(f, k) * 2e5 for k in (100, 250, 500)] == pytest.approx([y["oep"][k] for k in (100, 250, 500)], rel=.02, abs=2e5)

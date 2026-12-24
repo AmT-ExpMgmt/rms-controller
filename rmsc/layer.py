@@ -33,7 +33,8 @@ from .riskdata import as_list, g, gobj
 from .tail import ROUTES, EventCurve, Reader, tidy_elt, tidy_plt
 
 RPS = [25, 50, 100, 250, 500, 1000]
-CURVE_RPS = [2, 5, 10, 25, 50, 75, 100, 150, 200, 250, 350, 500, 750, 1000, 2000, 5000]
+CURVE_RPS = [2, 5, 10, 25, 50, 75, 100, 150, 200, 250, 350, 500, 750, 1000, 2000, 5000, 10000]
+ALL = "All perils"
 TIE_PCT, STEPS, FEW_YEARS = 2.0, 100, 20
 MAX_LAYERS = 20
 
@@ -175,7 +176,33 @@ def parse_layers(text: str) -> tuple:
 
 # ---------------------------------------------------------------------------------------------- the sums
 def empty_result(rps) -> dict:
-    return {"aal": 0.0, "sd": 0.0, "attach": 0.0, "exhaust": 0.0, "oep": dict.fromkeys(rps, 0.0), "aep": dict.fromkeys(rps, 0.0), "events": pd.DataFrame(), "thin": False}
+    return {"aal": 0.0, "sd": 0.0, "attach": 0.0, "exhaust": 0.0, "oep": dict.fromkeys(rps, 0.0), "aep": dict.fromkeys(rps, 0.0), "events": pd.DataFrame(), "thin": False,
+            "beyond": np.zeros(STEPS + 1)}                                    # chance a year that the largest event costs the layer more than j steps
+
+
+def steps_at(often: np.ndarray, rp: float) -> float:
+    """Where a falling frequency on a grid crosses 1-in-rp, in steps: between two points a straight line in log frequency."""
+    want = -np.log1p(-1 / rp)
+    k = int((often > want).sum())
+    if k in (0, len(often)):
+        return 0.0 if k == 0 else float(len(often) - 1)
+    return k - 1 + float(np.log(often[k - 1] / want) / np.log(often[k - 1] / max(often[k], want * 1e-9)))
+
+
+def together(chances: list) -> np.ndarray:
+    """Chance of at least one, for perils that have nothing to do with each other."""
+    return 1 - np.prod([1 - np.minimum(c, 1 - 1e-12) for c in chances], axis=0)
+
+
+def account_ep(losses: list, rps=CURVE_RPS) -> list:
+    """The largest event of the year for a whole account, before any layer, over one or several independent perils. -> the loss at each return period."""
+    most = max((x.most for x in losses), default=0.0)
+    if most <= 0:
+        return [0.0 for _ in rps]
+    xs = np.geomspace(most * 1e-5, most, 100)
+    often = -np.log1p(-together([x.exceed(xs) for x in losses]))
+    at = [steps_at(often, r) for r in rps]
+    return [float(np.exp(np.interp(x, np.arange(len(xs)), np.log(xs)))) if x else 0.0 for x in at]
 
 
 def whole_year(out: dict, mass: np.ndarray, h: float, t: Layer, rps, average: float) -> None:
@@ -204,6 +231,11 @@ class DlmLosses:
         self.elt = elt[elt["rate"] > 0].reset_index(drop=True)
         self.curve = EventCurve(self.elt)
         self.aal = float((self.elt["rate"] * self.elt["mean"]).sum())
+        self.most = float(self.curve.top.max()) if len(self.elt) else 0.0
+
+    def exceed(self, xs) -> np.ndarray:
+        """Chance a year that the largest event is more than each x."""
+        return -np.expm1(-np.array([float((self.curve.rate * self.curve.above(x)).sum()) for x in xs]))
 
     def beyond(self, x: float, cv: EventCurve) -> np.ndarray:
         """E[max(loss - x, 0)] for each event."""
@@ -230,10 +262,7 @@ class DlmLosses:
             often.append(float((cv.rate * p).sum()))
             paid.append(float((cv.rate * (low - np.maximum(cv.loss_above(x) - x * p, 0))).sum()))
         often = np.minimum.accumulate(np.array(often))
-        for r in rps:                                                                          # the largest event of the year: between grid points a straight line in log frequency
-            want, k = -np.log1p(-1 / r), int((often > -np.log1p(-1 / r)).sum())                  # how many grid points are exceeded more often than that
-            step = 0.0 if k == 0 else float(STEPS) if k > STEPS else k - 1 + float(np.log(often[k - 1] / want) / np.log(often[k - 1] / max(often[k], want * 1e-9)))
-            out["oep"][r] = t.share * step * h
+        out["oep"], out["beyond"] = {r: t.share * steps_at(often, r) * h for r in rps}, np.append(-np.expm1(-often[:-1]), out["exhaust"])
         # the year as a whole: event losses put on that grid in a way that keeps their mean, then the compound Poisson distribution
         paid = np.array([*paid, paid[-1]])
         mass = np.append(0.0, np.clip((2 * paid[1:-1] - paid[:-2] - paid[2:]) / h, 0, None))
@@ -248,6 +277,11 @@ class HdLosses:
 
     def __init__(self, plt: pd.DataFrame, weight: float):
         self.plt, self.weight, self.aal = plt, weight, float(plt["loss"].sum() * weight)
+        self.years = np.sort(plt.groupby("period")["loss"].max().to_numpy(float))
+        self.most = float(self.years[-1]) if len(self.years) else 0.0
+
+    def exceed(self, xs) -> np.ndarray:
+        return (len(self.years) - np.searchsorted(self.years, xs, side="right")) * self.weight
 
     def _at(self, years: np.ndarray, rp: float) -> float:
         k = int(round(1 / rp / self.weight, 9))
@@ -261,8 +295,9 @@ class HdLosses:
         big, tot = np.sort(years["max"].to_numpy())[::-1] * t.share, np.sort(total.to_numpy(float))[::-1] * t.share
         aal = float(tot.sum() * self.weight)
         full = int((years["max"] >= t.limit * (1 - 1e-9)).sum())
+        beyond = (len(big) - np.searchsorted(np.sort(years["max"].to_numpy()), np.arange(STEPS) * t.limit / STEPS, side="right")) * self.weight
         ev = d.groupby("eventId").agg(n=("paid", "size"), loss=("loss", "mean"), paid=("paid", "mean")).reset_index()
-        return {"aal": aal, "sd": float(np.sqrt(max((tot ** 2).sum() * self.weight - aal ** 2, 0))), "attach": len(years) * self.weight, "exhaust": full * self.weight,
+        return {"aal": aal, "sd": float(np.sqrt(max((tot ** 2).sum() * self.weight - aal ** 2, 0))), "attach": len(years) * self.weight, "exhaust": full * self.weight, "beyond": np.append(beyond, full * self.weight),
                 "oep": {r: self._at(big, r) for r in rps}, "aep": {r: self._at(tot, r) for r in rps}, "thin": 0 < len(years) < FEW_YEARS,
                 "events": pd.DataFrame({"Event ID": ev["eventId"].astype("int64"), "Annual rate": ev["n"] * self.weight, "Loss before the layer (mean)": ev["loss"], "Expected layer loss": ev["paid"] * t.share})}
 
@@ -271,36 +306,59 @@ def once_in(p: float) -> float:
     return 1 / p if p > 0 else float("nan")
 
 
+def separate(groups: list) -> bool:
+    """Is every group a different peril? Only then can they be put together into 'All perils'."""
+    codes = [grp["reads"][0]["code"] or grp["name"] for grp in groups]
+    return len(set(codes)) == len(codes)
+
+
+def ep_frames(before: list, after: Optional[list] = None) -> dict:
+    """{peril: frame} of the account's own EP curve, ground up and (when there are terms) after deductibles and sublimits."""
+    out = {}
+    for name, pick in [*(((ALL, slice(None)),) if len(before) > 1 and separate(before) else ()), *((grp["name"], slice(k, k + 1)) for k, grp in enumerate(before))]:
+        curves = {"Before terms": before, **({"After terms": after} if after else {})}
+        out[name] = pd.concat([pd.DataFrame({"Return period": CURVE_RPS, "Curve": c, "Loss": account_ep([x["losses"] for x in v[pick]])}) for c, v in curves.items()], ignore_index=True)
+    return out
+
+
 def results(groups: list, layers: list, done: Optional[dict] = None, before: Optional[dict] = None) -> dict:
-    """Every layer on every group of losses; done = a dict that remembers what was worked out before;
-    before = the results of the same call without deductibles and sublimits, to show beside them. -> {'table', 'curves': {group name: frame}, 'events', 'thin': [text]}. No RMS call."""
-    rows, curves, events, thin = [], {}, [], []
+    """Every layer on every group of losses; done = a dict that remembers what was worked out before; before = the results of the same call without deductibles and
+    sublimits, to show beside them. 'All perils' comes first when the groups are different perils: averages add up, and the chance of a loss is that of any of them.
+    -> {'table', 'curves': {peril: Return period, Layer, Curve, Loss}, 'events', 'thin': [text]}. No RMS call."""
+    rows, curves, events, thin, whole = [], {}, [], [], len(groups) > 1 and separate(groups)
+    done = {} if done is None else done
+
+    def add(t, name, r):
+        rows.append({"Layer": t.name, "Peril": name, "Average loss": r["aal"], "Rate on line %": r["aal"] / (t.limit * t.share) * 100, "Loss ratio %": r["aal"] / t.premium * 100 if t.premium else np.nan,
+                     "Hit, once in (yrs)": once_in(r["attach"]), "Full loss, once in (yrs)": once_in(r["exhaust"]), **{f"1-in-{k}": r["oep"][k] for k in RPS}, "1-in-250 (AEP)": r["aep"].get(250, np.nan), "Volatility (SD)": r["sd"]})
+        for c, v in (("OEP", r["oep"]), ("AEP", r["aep"])):
+            if v:
+                curves.setdefault(name, []).append(pd.DataFrame({"Return period": CURVE_RPS, "Layer": t.name, "Curve": c, "Loss": [v[k] for k in CURVE_RPS]}))
     for t in layers:
-        total, prem = 0.0, t.premium
+        got = []
         for grp in groups:
-            key, done = (grp["name"], replace(t, premium=None)), {} if done is None else done
+            key = (grp["name"], replace(t, premium=None))
             if key not in done:
                 done[key] = grp["losses"].layer(t, CURVE_RPS)
-            r = done[key]
-            total += r["aal"]
-            rows.append({"Layer": t.name, "Peril": grp["name"], "Average loss": r["aal"], "% of limit": r["aal"] / (t.limit * t.share) * 100, "Premium": prem if len(groups) == 1 and prem else np.nan,
-                         "Loss ratio %": r["aal"] / prem * 100 if prem and len(groups) == 1 else np.nan, "Volatility (SD)": r["sd"], "Any loss, once in (yrs)": once_in(r["attach"]),
-                         "Full limit, once in (yrs)": once_in(r["exhaust"]), **{f"1-in-{k}": r["oep"][k] for k in RPS if k in r["oep"]}, "1-in-250, whole year": r["aep"][250]})
-            curves.setdefault(grp["name"], []).append(pd.DataFrame({"Return period": CURVE_RPS, "Curve": t.name, "Loss": [r["oep"][k] for k in CURVE_RPS]}))
+            got.append(done[key])
+        if whole:
+            often = -np.log1p(-together([r["beyond"] for r in got]))
+            add(t, ALL, {"aal": sum(r["aal"] for r in got), "sd": float(np.sqrt(sum(r["sd"] ** 2 for r in got))), "attach": float(together([r["attach"] for r in got])), "exhaust": float(together([r["exhaust"] for r in got])),
+                         "oep": {k: t.share * steps_at(often, k) * t.limit / STEPS for k in CURVE_RPS}, "aep": {}})
+        for grp, r in zip(groups, got):
+            add(t, grp["name"], r)
             if len(r["events"]):
                 e = r["events"].assign(year=lambda x: x["Annual rate"] * x["Expected layer loss"]).sort_values("year", ascending=False).drop(columns="year").head(200)
                 e.insert(0, "Layer", t.name)
                 e.insert(1, "Peril", grp["name"])
                 events.append(e)
             if r["thin"]:
-                thin.append(f"{t.name} ({grp['name']}): fewer than {FEW_YEARS} simulated years reach this layer, so its figures are a rough guide only.")
-        if len(groups) > 1:
-            rows.append({"Layer": t.name, "Peril": "All perils", "Average loss": total, "% of limit": total / (t.limit * t.share) * 100, "Premium": prem or np.nan, "Loss ratio %": total / prem * 100 if prem else np.nan})
+                thin.append(f"{t.name} ({grp['name']}): fewer than {FEW_YEARS} simulated years reach it, so treat as a rough guide.")
     table = pd.DataFrame(rows)
     if not any(t.premium for t in layers):
-        table = table.drop(columns=["Premium", "Loss ratio %"])
+        table = table.drop(columns="Loss ratio %")
     if before is not None:
-        table.insert(3, "Average loss, no deductibles or sublimits", before["table"]["Average loss"].to_numpy())
+        table.insert(3, "Average loss, no terms", before["table"]["Average loss"].to_numpy())
     return {"table": table, "curves": {k: pd.concat(v, ignore_index=True) for k, v in curves.items()}, "events": pd.concat(events, ignore_index=True) if events else pd.DataFrame(), "thin": thin}
 
 
@@ -381,7 +439,7 @@ def read_one(rd, analysis_id, account: str, perspective: str = "GU", say: Callab
     ref_fig = figures("events", [x for x in as_list(ref.json()) if isinstance(x, dict)]) if ref.status == 200 else ()
     why = reader.choose((ids[:1] + [a for a in acc["Account ID"] if a not in ids])[:3], ref_fig)
     if why:
-        return stop(f"RMS holds no event losses by account or policy for this analysis, so a layer cannot be worked out. It needs a rerun with an output profile that saves policy-level loss tables. RMS answered - {why}")
+        return stop(f"no event losses by account or policy. Rerun it with an output profile that saves policy-level loss tables. RMS answered - {why}")
     out["route"], tidy, parts = ROUTES[reader.route], tidy_plt if hd else tidy_elt, []
     for a in ids:
         rows, err = reader.read(a)
@@ -406,10 +464,10 @@ def read_one(rd, analysis_id, account: str, perspective: str = "GU", say: Callab
         rows = parts[0]
         out["notes"].append(f"RMS holds the same loss under each of the account's {len(parts)} policies, so it was counted once.")
     elif len(parts) > 1:
-        out["notes"].append(f"The losses of {len(parts)} policies were added up. If they are layers on the same buildings, the ground-up loss may be counted more than once: check it against the location AAL.")
+        out["notes"].append(f"{len(parts)} policies added up. If they are layers on the same buildings, the loss is counted twice.")
     out["rows"], out["aal"] = rows, _aal(rows, hd, out["weight"])
     if loc and abs(out["aal"] / loc - 1) * 100 > TIE_PCT:
-        out["notes"].append(f"The event losses average {out['aal']:,.0f} a year, but RMS's location AAL for this account is {loc:,.0f}. Find out why before using the layer figures.")
+        out["notes"].append(f"The event losses average {out['aal']:,.0f} a year, but RMS's location AAL for this account is {loc:,.0f}. Check why before using these figures.")
 
     # 4. the sites, for deductibles in % of a site's value and sublimits by state
     from .terms import read_sites, site_table                                 # terms.py builds on this file
@@ -427,8 +485,7 @@ def group(reads: list, together: bool = True) -> tuple:
         main = [r for r in good if not r["tag"] and r["code"] == sub["code"]]
         what = L.SUBPERILS[sub["tag"]]
         if len(main) != 1:
-            notes.append(f"{what} ({sub['Analysis ID']}) is shown on its own, because " + (f"{len(main)} main analyses were picked and it is not clear which it belongs to." if main else "its main analysis was not picked or not read.") +
-                         " A layer sees both losses together, so read it with care.")
+            notes.append(f"{what} ({sub['Analysis ID']}) is shown on its own, because " + (f"{len(main)} main analyses were picked and it is not clear which it belongs to." if main else "its main analysis was not picked or not read."))
             continue
         m = main[0]
         if m["hd"] != sub["hd"] or m["Currency"] != sub["Currency"] or abs(m["weight"] - sub["weight"]) > 1e-9:
@@ -438,7 +495,7 @@ def group(reads: list, together: bool = True) -> tuple:
         known = pd.MultiIndex.from_frame(sub["rows"][key]).isin(pd.MultiIndex.from_frame(m["rows"][key]))
         size = sub["rows"]["loss" if m["hd"] else "mean"]
         if size[known].sum() < 0.5 * size.sum():
-            notes.append(f"Less than half of the {what} loss ({sub['Analysis ID']}) is in events {m['Analysis ID']} has. They may not come from the same event set, so check before using the sum.")
+            notes.append(f"Less than half of the {what} loss ({sub['Analysis ID']}) is in events {m['Analysis ID']} has. Check they come from the same event set.")
         m.setdefault("with", []).append(sub)
         used.add(id(sub))
     for r in good:

@@ -8,7 +8,7 @@ INK, MUTED, GRID = "#00183E", "#5C6B83", "#E3E9EF"
 FONT = "Segoe UI, Helvetica Neue, Arial, sans-serif"
 RP_TICKS = [2, 5, 10, 25, 50, 100, 250, 500, 1000, 5000, 10000]
 LINE_COLORS = ["#2F6DB5", "#C0803A", "#2A9D8F", "#6D597A", "#C8434B", "#0B2545", "#8A9BB5", "#E0A100"]                # curves without a colour of their own
-CURVE_COLORS = {"AEP": "#00183E", "OEP": "#3E7CB1", "TCE_AEP": "#2A9D8F", "TCE_OEP": "#C0803A"}
+CURVE_COLORS = {"Before terms": "#8A9BB5", "After terms": "#00183E", "AEP": "#00183E", "OEP": "#3E7CB1", "TCE_AEP": "#2A9D8F", "TCE_OEP": "#C0803A"}
 MONEY = "replace(replace(replace(format(datum.value, '.3~s'), 'G', 'B'), 'k', 'K'), 'm', 'm')"
 
 
@@ -35,8 +35,8 @@ def _finish(chart, height: int, title=None):
             .configure_legend(labelFont=FONT, titleFont=FONT, labelFontSize=11, labelColor=INK, orient="bottom", title=None))
 
 
-def ep_chart(df: pd.DataFrame, title=None, currency: str = "", y_log: bool = False, height: int = 380, mark_rp: int = 250):
-    """df: Return period, Curve, Loss. One line per curve type, return period on a log axis, the 250-year marked."""
+def ep_chart(df: pd.DataFrame, title=None, currency: str = "", y_log: bool = False, height: int = 380, mark_rp: int = 250, levels: tuple = ()):
+    """df: Return period, Curve, Loss. One line per curve type, return period on a log axis, the 250-year marked. levels: ((loss, label), ...) drawn across, such as a layer's attachment."""
     curves = list(dict.fromkeys(df["Curve"]))
     color = alt.Color("Curve:N", sort=curves, scale=alt.Scale(domain=curves, range=[CURVE_COLORS.get(c, LINE_COLORS[k % len(LINE_COLORS)] if len(curves) > 1 else "#527699") for k, c in enumerate(curves)]))
     x = alt.X("Return period:Q", scale=alt.Scale(type="log", domain=[2, 10000], nice=False),
@@ -47,7 +47,12 @@ def ep_chart(df: pd.DataFrame, title=None, currency: str = "", y_log: bool = Fal
     base = alt.Chart(df).encode(x=x, y=y, color=color, tooltip=tip)
     rule = alt.Chart(pd.DataFrame({"rp": [mark_rp]})).mark_rule(strokeDash=[5, 4], color="#8FA0B5").encode(
         x=alt.X("rp:Q", scale=alt.Scale(type="log", domain=[2, 10000], nice=False)))
-    return _finish(alt.layer(rule, base.mark_line(strokeWidth=3, interpolate="monotone"),
+    across = []
+    if levels:
+        lv = pd.DataFrame(levels, columns=["Loss", "label"]).assign(rp=2)
+        across = [alt.Chart(lv).mark_rule(color="#C0803A", strokeDash=[2, 3]).encode(y=y),
+                  alt.Chart(lv).mark_text(align="left", dx=4, dy=-7, fontSize=11, color="#8A5A22", font=FONT).encode(x=alt.X("rp:Q", scale=alt.Scale(type="log", domain=[2, 10000], nice=False)), y=y, text="label:N")]
+    return _finish(alt.layer(rule, *across, base.mark_line(strokeWidth=3, interpolate="monotone"),
                              base.mark_point(filled=True, size=60, opacity=1)), height, title)
 
 

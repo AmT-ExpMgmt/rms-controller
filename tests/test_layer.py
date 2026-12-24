@@ -108,9 +108,9 @@ def test_end_to_end(engine, mode):
 def test_what_cannot_be_done_is_said():
     r, _ = rd()
     assert "Did you mean ACC10" in Y.read_one(r, "1", "ACC1")["problem"]
-    assert "rerun" in Y.read_one(rd(mode="none")[0], "1", "ACC10")["problem"]
+    assert "Rerun" in Y.read_one(rd(mode="none")[0], "1", "ACC10")["problem"]
     off = rd(change=lambda f: f.analyses["1"]["aal"][0].update(aal=1e9))[0]
-    assert "Find out why" in Y.read_one(off, "1", "ACC10")["notes"][0]
+    assert "Check why" in Y.read_one(off, "1", "ACC10")["notes"][0]
 
 
 def test_the_same_loss_under_two_policies_counts_once():
@@ -165,3 +165,31 @@ def test_percentages():
     for x in ("140", "x", "-1"):
         with pytest.raises(ValueError):
             Y.percent(x)
+
+
+def test_account_curve_matches_the_exact_one():
+    m, h = Y.DlmLosses(T.tidy_elt(make_elt()[0]["10"])), Y.HdLosses(T.tidy_plt(make_plt()["10"]), 1 / N)
+    got = Y.account_ep([m], [50, 250, 1000])
+    assert got == pytest.approx([m.curve.loss_at(1 / r) for r in (50, 250, 1000)], rel=.005)
+    top = h.plt.groupby("period")["loss"].max().sort_values(ascending=False).to_numpy()
+    assert Y.account_ep([h], [50, 250, 1000]) == pytest.approx([top[N // r - 1] for r in (50, 250, 1000)], rel=.03)
+
+
+def test_all_perils_against_simulation():
+    """Two unrelated perils: averages add up, and the layer's EP curve is that of the larger of the two in every year."""
+    e, n = T.tidy_elt(make_elt()[0]["10"]), 2_000_000
+    eq, ws = read("1", "", e), read("2", "", e.assign(eventId=e["eventId"] + 9000, mean=e["mean"] * .6, sd=e["sd"] * .6), code="WS", Peril="Windstorm")
+    groups, t, g, big = Y.group([eq, ws])[0], Y.Layer(30_000, 10_000), np.random.default_rng(8), np.zeros(n)
+    for grp in groups:
+        c, d = grp["losses"].curve, grp["losses"].elt
+        yr = np.repeat(np.arange(n), g.poisson(d["rate"].sum(), n))
+        k = g.integers(0, len(d), len(yr))
+        np.maximum.at(big, yr, g.beta(c.a[k], c.b[k]) * c.top[k])
+    r = Y.results(groups, [t])
+    a = r["table"].set_index("Peril")
+    paid, s = np.sort(np.clip(big - t.excess, 0, t.limit))[::-1], np.sort(big)[::-1]
+    assert list(a.index) == ["All perils", "Earthquake", "Windstorm"] and a.loc["All perils", "Average loss"] == pytest.approx(a["Average loss"].iloc[1:].sum())
+    assert a.loc["All perils", "Hit, once in (yrs)"] == pytest.approx(1 / (paid > 0).mean(), rel=.02) and a.loc["All perils", "1-in-100"] == pytest.approx(paid[n // 100 - 1], rel=.02, abs=100)
+    acc = Y.ep_frames(groups)["All perils"].set_index("Return period")["Loss"]
+    assert acc[100] == pytest.approx(s[n // 100 - 1], rel=.02) and acc[500] == pytest.approx(s[n // 500 - 1], rel=.03)
+    assert "All perils" not in set(Y.results(Y.group([eq, read("3", "", e)])[0], [t])["table"]["Peril"])               # the same peril twice is not a total
