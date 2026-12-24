@@ -24,7 +24,7 @@
       "checksum": "f627919f71d59b3b8d77093f2ea1ba01"
     },
     "rmsc/__init__.py": {
-      "checksum": "d0fc71ad9411cc145790041236591ef2"
+      "checksum": "82c5c1c50f8488eed38cc9519a11cd8a"
     },
     "rmsc/accaal.py": {
       "checksum": "eb3c06e53bbf2b01314fdae62fc87d7c"
@@ -52,6 +52,9 @@
     },
     "rmsc/keys.py": {
       "checksum": "8bd0749b816f219029bf4ae0a856341f"
+    },
+    "rmsc/levels.py": {
+      "checksum": "1915aab3dbb2c0793ae199fcc334e873"
     },
     "rmsc/li.py": {
       "checksum": "8361adcfd7ddcfb7f129df39da3596cb"
@@ -84,7 +87,7 @@
       "checksum": "4c0b3ce3e902dad16a41a3e7bba5075f"
     },
     "rmsc/ui/p_accaal.py": {
-      "checksum": "19b2f6a925988e696d9ce668dcdd53e4"
+      "checksum": "4ba36877eecc3cd121001b2f05b7cc1d"
     },
     "rmsc/ui/p_delete.py": {
       "checksum": "f5dbd95144c02444a7ab1c83a0b787e8"

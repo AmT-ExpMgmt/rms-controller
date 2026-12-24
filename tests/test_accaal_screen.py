@@ -33,6 +33,9 @@ def test_screen_with_the_real_picker():
     at.text_input(key="aa_paste").set_value("1, 2").run()
     at.checkbox(key="aa_portfolio").check().run()
     at.button(key="aa_test").click().run()
+    at.button(key="aa_levels").click().run()
+    assert not at.exception, at.exception[0].value
+    assert len(at.session_state["aa_level_result"]["res"]) == 2
     at.button(key="aa_go").click().run()
     assert not at.exception, at.exception[0].value
     df = at.session_state["aa_result"]["df"]

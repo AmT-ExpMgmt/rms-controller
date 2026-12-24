@@ -46,6 +46,7 @@ The location AAL of screen 6 added up by account, with the account number, polic
 * **Several policy numbers on one account** are listed on its one row: location AAL cannot be split between policies. The Policies sheet has every record with its own premium.
 * **Same account number under several RMS Account IDs** (FF / SS portfolios, a copied EDM): one row, unless two of them have a loss in the same column.
 * **Portfolio name and ID** are optional columns (tick box, off by default); they do not change the rows.
+* **What can I get by policy?** checks whether the picked analyses hold statistics, PML curves and event losses by policy, account or location (this depends on the output profile they were run with), and says what could be built: standalone PML, TVaR, contribution to the 250.
 * Policies come from the standard `/policies` list; HD step policies are a separate RMS list and are not read.
 
 ## API keys

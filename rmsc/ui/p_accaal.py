@@ -6,7 +6,7 @@ import time
 import pandas as pd
 import streamlit as st
 
-from .. import exports
+from .. import exports, levels
 from ..accaal import PREMIUM_MODES, account_aal, account_totals, diagnose_policies
 from ..config import PERSPECTIVE_CODES
 from ..locaal import DEFAULT_TOLERANCE_PCT, RATE_UNITS, add_loss_rates, is_total, tie_out_frame, tie_out_summary
@@ -72,9 +72,11 @@ def render(conn: C.Conn) -> None:
         st.info("Choose at least one perspective.")
         return
     st.caption(f"{len(ids)} analysis(es) x {len(persps)} perspective(s). Grouped (All Perils) analyses have no location-level results and are skipped.")
-    g1, g2, _ = st.columns([1.3, 1.8, 4])
+    g1, g2, g3, _ = st.columns([1.3, 1.8, 2.0, 2])
     go = g1.button("Get AAL by account", type="primary", key="aa_go")
     test = g2.button("Test accounts and premium (quick)", key="aa_test", help="Reads a few accounts and policies from the first analysis's EDM and shows what RMS sends.")
+    probe = g3.button("What can I get by policy? (quick)", key="aa_levels", help="Asks RMS whether these analyses hold statistics, PML curves and event losses by policy, "
+                      f"account or location, using one sample account. The first {levels.MAX_ANALYSES} analyses are checked. Nothing is changed in RMS.")
     if go and C.need_key(conn, "risk"):
         bar, t0 = st.progress(0.0, text="Starting..."), time.time()
         r = account_aal(conn.risk(), [{"analysis_id": i, "perspectives": persps} for i in ids], progress=lambda f, t: bar.progress(f, text=t),
@@ -96,11 +98,32 @@ def render(conn: C.Conn) -> None:
     if test and C.need_key(conn, "risk"):
         with st.spinner("Testing..."):
             ss["aa_diag"] = diagnose_policies(conn.risk(), ids[0])
+    if probe and C.need_key(conn, "risk"):
+        bar = st.progress(0.0, text="Starting...")
+        ss["aa_level_result"] = {"persp": persps[0], "asked": len(ids), "res": levels.check_levels(conn.risk(), ids, persps[0], lambda f, t: bar.progress(f, text=t))}
+        bar.empty()
+    _show_levels()
     if ss.get("aa_diag"):
         C.section("Test of the first analysis")
         for s_ in ss["aa_diag"]:
             st.markdown(f"{':green[OK]' if s_['OK'] else ':red[Failed]'} **{s_['Step']}** - {s_['Detail']}")
     _show_results()
+
+
+def _show_levels() -> None:
+    held = ss.get("aa_level_result")
+    if not held:
+        return
+    res = held["res"]
+    C.section(f"What RMS holds by policy, account and location ({held['persp']})")
+    if held["asked"] > len(res):
+        st.caption(f"The first {len(res)} of {held['asked']} analyses were checked.")
+    for r in res:
+        st.markdown(f"**{r['Peril'] or 'Analysis'} {r['Analysis ID']}** ({r['Engine'] or 'unknown engine'}) - {r['says']}")
+    C.dataframe(levels.summary_frame(res), hide_index=True, **C.STRETCH)
+    with st.expander("Details - what RMS answered"):
+        C.dataframe(levels.detail_frame(res), hide_index=True, **C.STRETCH)
+        st.caption("Each analysis was tested with one account: the one with the largest location AAL.")
 
 
 def _show_results() -> None:
