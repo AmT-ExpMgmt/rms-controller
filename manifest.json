@@ -18,13 +18,13 @@
       "checksum": "9207d00680fe395dc9621c0f88ce1657"
     },
     "requirements.txt": {
-      "checksum": "4eb8056ac0096e2f14d48c460d94fb0b"
+      "checksum": "0e8c6b3c545ed0f6174aaae91bd13347"
     },
     ".streamlit/config.toml": {
       "checksum": "f627919f71d59b3b8d77093f2ea1ba01"
     },
     "rmsc/__init__.py": {
-      "checksum": "620b746741a8ffbe7304643702633cfa"
+      "checksum": "6b8bac562275fd8b5f65b8aced575ce3"
     },
     "rmsc/accaal.py": {
       "checksum": "eb3c06e53bbf2b01314fdae62fc87d7c"
@@ -43,6 +43,9 @@
     },
     "rmsc/geohaz.py": {
       "checksum": "ebd1da6d8df41cf7c7491abb319d3f34"
+    },
+    "rmsc/hexmap.py": {
+      "checksum": "377bd11ade787201ecbe75974b887798"
     },
     "rmsc/http.py": {
       "checksum": "e712fea13b05c3585e3d2506b62ece98"
@@ -107,6 +110,9 @@
     "rmsc/ui/p_hazard.py": {
       "checksum": "043640de4acaf74f160e5f026a25cbd3"
     },
+    "rmsc/ui/p_hexmap.py": {
+      "checksum": "89a944c59b0712403cc5f14faa79425d"
+    },
     "rmsc/ui/p_import.py": {
       "checksum": "cbad431479dbbdea6e1b962c38c2abf2"
     },
@@ -120,7 +126,7 @@
       "checksum": "891906dfb0ca309f805570139a964732"
     },
     "rmsc/ui/p_losses.py": {
-      "checksum": "de049f15939fe295588abc821e2ff2e2"
+      "checksum": "0c0b8fdae807b5e04dc1773731a4bc31"
     },
     "rmsc/ui/p_plt.py": {
       "checksum": "ec6865624418b215131c3143104df544"

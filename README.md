@@ -9,7 +9,7 @@ One Streamlit workspace for the RMS / Moody's Intelligent Risk Platform jobs tha
 | 3 Import | Drop the LOC + ACC CSVs; creates the EDM, imports, verifies counts, optional geocode / hazard, import report. |
 | 4 EDMs and analyses | Searchable lists, newest created first, downloads in your macro / script layouts. |
 | 5 Bulk delete | Analyses or EDMs by name and / or ID, with protection, typed confirmation and read-back. |
-| 6 Losses | One choice of analyses, eight views. **AAL by location**: address, TIV and an AAL column per peril and perspective (join on Location ID or Location Number; optional map). **AAL by policy / account**: policy number(s), blanket premium, TIV and AAL per account number. **PML by account**: what each account adds to the portfolio's loss at **any return period you type**. **TVaR by policy**: the same for the average loss beyond it, per policy. **EP by state**, **Rate adequacy**, **Data quality** and **Change**: see below. |
+| 6 Losses | One choice of analyses, nine views. **AAL by location**: address, TIV and an AAL column per peril and perspective (join on Location ID or Location Number; optional map). **Hexagon map**: AAL, TIV and loss rate on Uber H3 hexagons, and accumulation within a radius. **AAL by policy / account**: policy number(s), blanket premium, TIV and AAL per account number. **PML by account**: what each account adds to the portfolio's loss at **any return period you type**. **TVaR by policy**: the same for the average loss beyond it, per policy. **EP by state**, **Rate adequacy**, **Data quality** and **Change**: see below. |
 | 7 Results | EP curves, statistics, RDS events and top 10 locations by perspective. |
 | 8 PLT, ELT, Remetica | The logic of `Get PLT.py`, plus the optional ELT, AAL and settings. |
 | 9 Saved files | Everything saved with "Save a copy on the server". |
@@ -72,6 +72,9 @@ One row per policy record: its **contribution to the portfolio's TVaR** (these a
 * Covers one portfolio. An EDM can hold the same accounts again in `_FF` / `_SS` portfolios, so the whole EDM is not added up. If RMS does not list a portfolio's accounts, the ones with a loss are used and the Notes say so.
 * From an analysis ID it adds the newest analysis of each other peril on the same portfolio (tick box). AAL is added over perils; PMLs are not.
 * **95% range** (HD): the noise from a limited number of simulated years. It does not cover errors in the data or the model.
+
+## Hexagon map and accumulation (screen 6)
+Taken from the EDW exposure dashboard in rms-cleansing: the same H3 sizes and the same circle rule, so hexagon ids can be joined between the two. Needs the `h3` package (in requirements.txt). Shows the locations that have an AAL row in the picked analyses.
 
 ## API keys
 Order used for each key: environment variable (Posit Connect Vars tab: `LI_API_KEY`, `RISKDATA_API_KEY`) -> your saved key -> a box to type it in. **Save these keys on this server** remembers them for you; **Forget this key** removes them. Saved keys are encrypted (Fernet), one file per Posit Connect user; set `RC_KEYS_SECRET` for stronger protection. Keys are never written to logs, exports or saved results.

@@ -6,12 +6,14 @@ from functools import partial
 import streamlit as st
 
 from . import common as C
-from . import p_accaal, p_insight, p_locaal, p_tail
+from . import p_accaal, p_hexmap, p_insight, p_locaal, p_tail
 
 # view: (what draws it, what it shows, how to read it)
 VIEWS = {
     "AAL by location": (p_locaal.render, "The average loss per year at every location, with its address and TIV.",
                         "AAL is the long-run average cost per year. Sort by loss rate (AAL / TIV) to find locations that are risky for their size, and by AAL to find the ones that cost the most."),
+    "Hexagon map": (p_hexmap.render, "AAL, TIV and loss rate on Uber H3 hexagons, and the largest accumulations within a radius.",
+                    "Colour by AAL to see where the losses are, or by loss rate to see where the risk is high for the money insured. Accumulation finds the most TIV one event could hit at once."),
     "AAL by policy / account": (p_accaal.render, "The same AAL added up per account, with its policy numbers and blanket premium.",
                                 "AAL % of premium is the part of the premium the average cat loss uses up. Pick every peril first: the premium covers them all."),
     "PML by account": (partial(p_tail.render, by="account"), "How much each account adds to the portfolio's loss at the return period you type.",
