@@ -46,7 +46,7 @@ def render(conn: C.Conn) -> None:
     ids = C.pick_analyses(conn, "aa")
     a, b, c = st.columns([1.2, 2.2, 2.4])
     persps = a.multiselect("Perspectives", PERSPECTIVE_CODES, default=["GR"], key="aa_persp", help="Each must have been saved by the analysis's output profile.")
-    mode_label = b.selectbox("Blanket premium", list(MODE_OPTIONS), key="aa_mode",
+    mode_label = b.selectbox("Blanket premium", list(MODE_OPTIONS), key="aa_premium_mode",
                              help="RMS holds one policy record per peril. If each holds that peril's share, the shares are added. If each repeats the full premium, it must be "
                                   "counted once. Automatic compares the amounts and tells you which it used. Layers of one peril are always added.")
     combine = c.checkbox("One row per account number", value=True, key="aa_combine",
