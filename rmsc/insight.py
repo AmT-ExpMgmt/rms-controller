@@ -144,7 +144,7 @@ def compare(before: pd.DataFrame, after: pd.DataFrame, match_on: str = "Account 
                         "Premium before": m["Premium before"], "Premium after": m["Premium after"]})
     out = out.reindex(out["Change"].abs().sort_values(ascending=False, kind="mergesort").index).reset_index(drop=True)
     base = float(a.sum())
-    steps = [("AAL before", base, int(a_in.sum())), ("Lost accounts", -float(a[~b_in].sum()), int((~b_in).sum())), ("New accounts", float(b[~a_in].sum()), int((~a_in).sum())),
+    steps = [("AAL before", base, int(a_in.sum())), ("Lost accounts", 0.0 - float(a[~b_in].sum()), int((~b_in).sum())), ("New accounts", float(b[~a_in].sum()), int((~a_in).sum())),
              ("Exposure (TIV) change", float(exposure.sum()), int(both.sum())), ("Risk and rate change", float(rate.sum()), int(both.sum())), ("AAL after", float(b.sum()), int(b_in.sum()))]
     bridge = pd.DataFrame([{"Step": s, "AAL": v, "% of AAL before": v / base * 100 if base else float("nan"), "Accounts": k} for s, v, k in steps])
     per = pd.DataFrame([{"Peril": c, "Before": float(_num(before[c]).sum()), "After": float(_num(after[c]).sum())} for c in cols])
