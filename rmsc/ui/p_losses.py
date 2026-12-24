@@ -6,7 +6,7 @@ from functools import partial
 import streamlit as st
 
 from . import common as C
-from . import p_accaal, p_hexmap, p_insight, p_locaal, p_tail
+from . import p_accaal, p_hexmap, p_insight, p_layer, p_locaal, p_tail
 
 # view: (what draws it, what it shows, how to read it)
 VIEWS = {
@@ -20,6 +20,8 @@ VIEWS = {
                        "An account can have a small AAL and still drive the 1-in-250, because its loss comes in the same events as everyone else's. The contributions add up; standalone PMLs do not."),
     "TVaR by policy": (partial(p_tail.render, by="policy"), "How much each policy adds to the average loss beyond the return period you type.",
                        "TVaR looks at the whole tail, not one point, so it is the steadier basis for capital. Low diversification means the policy's bad years are also the portfolio's bad years."),
+    "Dynamic layer": (p_layer.render, "Type any layer, such as 15m xs 10m, and see what one account would cost it.",
+                      "The account's ground-up losses are read from RMS once, event by event. Layers are then applied here, so changing one is instant and needs no new RMS run."),
     "EP by state": (p_insight.state, "Loss at each return period for every state, with its AAL and TIV.",
                     "Shows which states drive the big losses, not just the average ones. State PMLs do not add up to the portfolio's, because a bad year in Florida is rarely a bad year in California."),
     "Rate adequacy": (p_insight.rate, "The premium each account should pay for its cat risk, against what it does pay.",

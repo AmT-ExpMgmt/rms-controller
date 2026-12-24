@@ -97,3 +97,21 @@ def test_change_view():
     at.button(key="lch_go").click().run()
     assert not at.exception, at.exception[0].value
     assert at.session_state["lch_result"]["r"]["bridge"]["AAL"].tolist() == [15, 0, 0, 0, 0, 15]
+
+
+def test_dynamic_layer_view():
+    at = go("policy")
+    at.radio(key="ls_view").set_value("Dynamic layer").run()
+    assert "Type the account number" in at.info[0].value
+    at.text_input(key="ly_acc").set_value("ACC10").run()
+    at.button(key="ly_go").click().run()
+    assert not at.exception, at.exception[0].value
+    assert not at.error and at.text_area(key="ly_text").value == "15m xs 10m"
+    calls = at.session_state["ly_loaded"]
+    at.text_area(key="ly_text").set_value("30k xs 10k\n20k xs 0 50% prem 900\nnonsense").run()                  # no button: it recalculates by itself
+    assert not at.exception, at.exception[0].value
+    tables = [d.value for d in at.dataframe if "Average loss" in d.value.columns]
+    assert tables[0]["Layer"].tolist() == ["30k xs 10k", "20k xs 0, 50% share"] and (tables[0]["Average loss"] > 0).all()
+    assert "nonsense" in at.error[0].value and at.session_state["ly_loaded"] is calls
+    at.text_input(key="ly_acc").set_value("ACC20").run()
+    assert any("still account ACC10" in w.value for w in at.warning)

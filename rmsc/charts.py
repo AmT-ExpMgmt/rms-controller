@@ -7,6 +7,7 @@ import pandas as pd
 INK, MUTED, GRID = "#00183E", "#5C6B83", "#E3E9EF"
 FONT = "Segoe UI, Helvetica Neue, Arial, sans-serif"
 RP_TICKS = [2, 5, 10, 25, 50, 100, 250, 500, 1000, 5000, 10000]
+LINE_COLORS = ["#2F6DB5", "#C0803A", "#2A9D8F", "#6D597A", "#C8434B", "#0B2545", "#8A9BB5", "#E0A100"]                # curves without a colour of their own
 CURVE_COLORS = {"AEP": "#00183E", "OEP": "#3E7CB1", "TCE_AEP": "#2A9D8F", "TCE_OEP": "#C0803A"}
 MONEY = "replace(replace(replace(format(datum.value, '.3~s'), 'G', 'B'), 'k', 'K'), 'm', 'm')"
 
@@ -37,7 +38,7 @@ def _finish(chart, height: int, title=None):
 def ep_chart(df: pd.DataFrame, title=None, currency: str = "", y_log: bool = False, height: int = 380, mark_rp: int = 250):
     """df: Return period, Curve, Loss. One line per curve type, return period on a log axis, the 250-year marked."""
     curves = list(dict.fromkeys(df["Curve"]))
-    color = alt.Color("Curve:N", sort=curves, scale=alt.Scale(domain=curves, range=[CURVE_COLORS.get(c, "#527699") for c in curves]))
+    color = alt.Color("Curve:N", sort=curves, scale=alt.Scale(domain=curves, range=[CURVE_COLORS.get(c, LINE_COLORS[k % len(LINE_COLORS)] if len(curves) > 1 else "#527699") for k, c in enumerate(curves)]))
     x = alt.X("Return period:Q", scale=alt.Scale(type="log", domain=[2, 10000], nice=False),
               axis=alt.Axis(values=RP_TICKS, format=",d", title="Return period (years)", labelOverlap="greedy"))
     y_scale = alt.Scale(type="symlog", constant=1000) if y_log else alt.Scale(zero=True, nice=True)

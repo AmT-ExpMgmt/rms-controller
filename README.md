@@ -9,7 +9,7 @@ One Streamlit workspace for the RMS / Moody's Intelligent Risk Platform jobs tha
 | 3 Import | Drop the LOC + ACC CSVs; creates the EDM, imports, verifies counts, optional geocode / hazard, import report. |
 | 4 EDMs and analyses | Searchable lists, newest created first, downloads in your macro / script layouts. |
 | 5 Bulk delete | Analyses or EDMs by name and / or ID, with protection, typed confirmation and read-back. |
-| 6 Losses | One choice of analyses, nine views. **AAL by location**: address, TIV and an AAL column per peril and perspective (join on Location ID or Location Number; optional map). **Hexagon map**: AAL, TIV and loss rate on Uber H3 hexagons, and accumulation within a radius. **AAL by policy / account**: policy number(s), blanket premium, TIV and AAL per account number. **PML by account**: what each account adds to the portfolio's loss at **any return period you type**. **TVaR by policy**: the same for the average loss beyond it, per policy. **EP by state**, **Rate adequacy**, **Data quality** and **Change**: see below. |
+| 6 Losses | One choice of analyses, ten views. **AAL by location**: address, TIV and an AAL column per peril and perspective (join on Location ID or Location Number; optional map). **Hexagon map**: AAL, TIV and loss rate on Uber H3 hexagons, and accumulation within a radius. **AAL by policy / account**: policy number(s), blanket premium, TIV and AAL per account number. **PML by account**: what each account adds to the portfolio's loss at **any return period you type**. **TVaR by policy**: the same for the average loss beyond it, per policy. **Dynamic layer**: type any layer (`15m xs 10m`) and get one account's losses to it. **EP by state**, **Rate adequacy**, **Data quality** and **Change**: see below. |
 | 7 Results | EP curves, statistics, RDS events and top 10 locations by perspective. |
 | 8 PLT, ELT, Remetica | The logic of `Get PLT.py`, plus the optional ELT, AAL and settings. |
 | 9 Saved files | Everything saved with "Save a copy on the server". |
@@ -34,6 +34,15 @@ Tick layers in the table, or use **Quick pick** (all risk scores, all loss costs
 * **Every field RMS returns is kept** as a column called `<layer>.<field>`, with the warnings in `<layer>_warnings` and a `<layer>_status` column. A row a layer does not cover (a Canadian layer for a Texas address) is marked SKIPPED and never sent.
 * **Try the first N rows** before running a whole list; the request count shows duplicates and skipped rows removed.
 * Risk score and loss cost layers use construction, occupancy, year built, stories and the building / contents / BI values if you map those columns (otherwise RMS applies its defaults).
+
+## Dynamic layer (screen 6)
+Read one account's **ground-up losses event by event** once, then type layers, one per line. The app applies them itself, so a change needs no new RMS run.
+* **What you can type:** `15m xs 10m`, `25m primary`, `7.5m po 15m xs 10m`, plus any of `40%` (your share), `ded 2.5m` (per event, whole account), `agg 15m` (most it pays in a year) and `prem 400k` (for your share). A number without a unit means millions. The table repeats each layer as it was understood.
+* **What you get:** average loss, rate on line, volatility, how often the layer is hit and used up, losses at 25 to 1,000 years, loss ratio, the curve, and the events that cost most.
+* **DLM** uses each event's whole loss distribution, not just its mean, because an event that averages 9m still reaches a 10m excess some of the time. **HD** uses the simulated losses as they are.
+* **Fire following and storm surge** are added to their earthquake or windstorm event by event before the layer. Other perils are layered on their own; only the average losses add up.
+* **Ground up has no deductibles in it.** `ded` is one amount for the whole account. For site deductibles, hold the account in RMS with its deductibles but no layer, and start from Gross.
+* **Needs** an analysis run with an output profile that saves event losses by policy or account (as for PML by account). The event losses are checked against RMS's own location AAL for the account.
 
 ## AAL by location: the join (screen 6)
 * **Location ID** (default): RMS's own ID.
