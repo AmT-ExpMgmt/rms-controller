@@ -14,6 +14,7 @@ One Streamlit workspace for the RMS / Moody's Intelligent Risk Platform jobs tha
 | 8 PLT, ELT, Remetica | The logic of `Get PLT.py`, plus the optional ELT, AAL and settings. |
 | 9 Saved files | Everything saved with "Save a copy on the server". |
 | 10 Running Analysis | **Start the perils for an EDM or portfolio in RMS**, with the EDM's treaties, and group them afterwards if you want. See below. |
+| 11 Account AAL | One row per **account number**: policy number(s), **blanket premium**, TIV and an AAL column per peril and perspective. See below. |
 
 ## Running Analysis (screen 10)
 Choose an EDM, choose the whole EDM or some portfolios, press **Work out the plan**, check the table of ticks, then **Run**.
@@ -37,6 +38,15 @@ Tick layers in the table, or use **Quick pick** (all risk scores, all loss costs
 ## Location AAL join (screen 6)
 * **Location ID** (default): RMS's own ID.
 * **Location Number**: the number from your location file. Use it when the analyses were run on a copy of the EDM (so the Location IDs differ), or to line up analyses from different EDMs in one table. A Location Number is only unique inside one account, so a number used more than once is never guessed at: those rows are kept apart and counted in the log.
+
+## Account AAL (screen 11)
+The location AAL of screen 6 added up by account, with the account number, policy number(s) and blanket premium (`blanketPremium`, your BLANPREAMT) read from the EDM.
+* **Premium over perils:** RMS holds one policy record per peril. The premium is added up if it is split by peril and counted once if the full amount is repeated on each. "Automatic" compares the amounts and says which it used. Layers of one peril are always added.
+* **Left blank, never guessed:** when the policy list cannot be read in full, or an account's policies are in several currencies.
+* **Several policy numbers on one account** are listed on its one row: location AAL cannot be split between policies. The Policies sheet has every record with its own premium.
+* **Same account number under several RMS Account IDs** (FF / SS portfolios, a copied EDM): one row, unless two of them have a loss in the same column.
+* **Portfolio name and ID** are optional columns (tick box, off by default); they do not change the rows.
+* Policies come from the standard `/policies` list; HD step policies are a separate RMS list and are not read.
 
 ## API keys
 Order used for each key: environment variable (Posit Connect Vars tab: `LI_API_KEY`, `RISKDATA_API_KEY`) -> your saved key -> a box to type it in. **Save these keys on this server** remembers them for you; **Forget this key** removes them. Saved keys are encrypted (Fernet), one file per Posit Connect user; set `RC_KEYS_SECRET` for stronger protection. Keys are never written to logs, exports or saved results.
