@@ -25,6 +25,7 @@ Ground up (GU) and gross (GR) only: after treaties an account's share is not a s
 from __future__ import annotations
 
 import math
+import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Callable, Optional
 
@@ -482,13 +483,14 @@ def tail_drivers(rd, analysis_id, perspective: str = "GR", rp: float = 250.0, ba
 
     # 4. every account's part in it
     res, failed, n = {}, {}, len(pick)
-    pool = ThreadPoolExecutor(max_workers=5)
+    pool, sums = ThreadPoolExecutor(max_workers=5), threading.Lock()
 
     def one(a):
         rows, err = reader.read(a)
         if err:
             return None, err
-        return ({p: tail.share(x) for p, x in reader.split(a, rows).items()} if by == "policy" else tail.share(rows)), ""
+        with sums:                                                                # the accounts are read side by side, but pandas cannot look things up in one shared table from several threads at once
+            return ({p: tail.share(x) for p, x in reader.split(a, rows).items()} if by == "policy" else tail.share(rows)), ""
     try:
         futs = {pool.submit(one, a): a for a in pick["Account ID"]}
         for k, f in enumerate(as_completed(futs), 1):
