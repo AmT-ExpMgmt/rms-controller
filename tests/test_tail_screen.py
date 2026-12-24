@@ -117,8 +117,15 @@ def test_dynamic_layer_view():
     assert not at.exception and table()["Layer"].iloc[0] == "30k xs 10k, 40% line" and 0 < table()["Average loss"].iloc[0] < .41 * full
     at.text_area(key="ly_text").set_value("20k xs 0 50% prem 900\nnonsense").run()
     assert table()["Layer"].tolist() == ["30k xs 10k, 40% line", "20k xs 0, 50% line"] and "nonsense" in at.error[0].value
-    at.number_input(key="ly_ded").set_value(.005).run()
-    assert "only the one amount you typed" in missing() and at.session_state["ly_loaded"] is calls
+    before = table()["Average loss"].tolist()
+    at.number_input(key="ly_flat_1").set_value(.005).run()
+    assert not at.exception and "none typed, so the loss" not in missing() and at.session_state["ly_loaded"] is calls
+    now = table()
+    assert (now["Average loss"] < before).all() and now["Average loss, no deductibles or sublimits"].tolist() == before
+    at.number_input(key="ly_sub_1").set_value(.012).run()
+    assert (table()["Average loss"] < now["Average loss"]).all() and "Yearly sublimits" in missing()
+    at.number_input(key="ly_pct_1").set_value(5.0).run()
+    assert not at.exception and any("5% per site, at least 5k; sublimit 12k (exact)" in c.value for c in at.caption)
     at.number_input(key="ly_lim").set_value(0.0).run()                           # the second layer is still shown, the empty box is pointed out
     assert not at.exception and any("limit of more than 0" in e.value for e in at.error)
     at.text_input(key="ly_acc").set_value("ACC20").run()

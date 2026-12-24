@@ -222,7 +222,7 @@ def account_aal(rd, requests_: list, progress: Optional[Callable[[float, str], N
                 combine: bool = True, with_portfolio: bool = False, refresh_locations: bool = False, check_totals: bool = True, tolerance_pct: float = L.DEFAULT_TOLERANCE_PCT) -> dict:
     """with_portfolio adds the Portfolio ID and Portfolio Name columns; it never changes the rows (an account in two portfolios lists both).
     -> {'df': one row per account, 'log', 'policies': the policy records of those accounts, 'made': what each Total AAL adds up, 'edms': one dict per EDM
-    (premium rule, problems), 'unmatched': AAL rows with no account, 'other_currency': rows whose ratio was left blank}."""
+    (premium rule, problems), 'locations': one row per location, 'unmatched': AAL rows with no account, 'other_currency': rows whose ratio was left blank}."""
     def say(f, t):
         if progress:
             progress(min(max(f, 0.0), 1.0), t)
@@ -231,7 +231,7 @@ def account_aal(rd, requests_: list, progress: Optional[Callable[[float, str], N
                                        join_on="id", check_totals=check_totals, tolerance_pct=tolerance_pct)
     cols = L.aal_columns(loc)
     shown = [c for c in ACCOUNT_COLUMNS if with_portfolio or c not in PORTFOLIO_COLUMNS]
-    empty = {"df": pd.DataFrame(columns=shown + ["Note"]), "log": log, "policies": pd.DataFrame(columns=POLICY_COLUMNS), "made": {}, "edms": [],
+    empty = {"df": pd.DataFrame(columns=shown + ["Note"]), "log": log, "policies": pd.DataFrame(columns=POLICY_COLUMNS), "made": {}, "edms": [], "locations": loc,
              "unmatched": 0, "other_currency": 0}
     if loc.empty:
         return empty
@@ -292,7 +292,7 @@ def account_aal(rd, requests_: list, progress: Optional[Callable[[float, str], N
         df = df.sort_values(first_total, ascending=False, kind="mergesort").reset_index(drop=True)
     policies = pd.concat(pols, ignore_index=True)[POLICY_COLUMNS] if pols else empty["policies"]
     say(1.0, "Done")
-    return {"df": df, "log": log, "policies": policies, "made": made, "edms": edms, "unmatched": unmatched, "other_currency": other}
+    return {"df": df, "log": log, "policies": policies, "made": made, "edms": edms, "locations": loc, "unmatched": unmatched, "other_currency": other}
 
 
 def account_totals(df: pd.DataFrame, made: dict) -> pd.DataFrame:

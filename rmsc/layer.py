@@ -141,6 +141,28 @@ def parse_layers(text: str) -> tuple:
 
 
 # ---------------------------------------------------------------------------------------------- the sums
+def empty_result(rps) -> dict:
+    return {"aal": 0.0, "sd": 0.0, "attach": 0.0, "exhaust": 0.0, "oep": dict.fromkeys(rps, 0.0), "aep": dict.fromkeys(rps, 0.0), "events": pd.DataFrame(), "thin": False}
+
+
+def whole_year(out: dict, mass: np.ndarray, h: float, t: Layer, rps, average: float) -> None:
+    """Fills in aal, sd and aep. mass[j] = how often a year an event costs the layer j steps of h; Poisson numbers of events are added up by FFT."""
+    many = float(mass.sum())
+    n = 2 ** int(np.ceil(np.log2(STEPS * (many + 10 * np.sqrt(many) + 10))))
+    prob = np.clip(np.fft.irfft(np.exp(np.fft.rfft(mass, n) - many), n), 0, None)
+    year = np.arange(n) * h
+    if t.annual:
+        year = np.minimum(year, t.annual)
+    mean = float((prob * year).sum())
+    out["aal"] = t.share * (mean if t.annual else average)
+    out["sd"] = t.share * float(np.sqrt(max((prob * year ** 2).sum() - mean ** 2, 0)))
+    above = 1 - np.cumsum(prob)                                                                 # P(year > j steps), falling
+    for r in rps:
+        k = int(np.argmax(above <= 1 / r))
+        steps = k - 1 + (above[k - 1] - 1 / r) / max(above[k - 1] - above[k], 1e-300) if k else 0.0
+        out["aep"][r] = max(t.share * min(float(steps) * h, t.annual or np.inf), out["oep"][r])
+
+
 class DlmLosses:
     """One account's (or several analyses' added) ELT. rows: eventId, rate, mean, sd, exposed."""
     kind = "DLM"
@@ -157,7 +179,7 @@ class DlmLosses:
     def layer(self, t: Layer, rps=RPS) -> dict:
         a, top = t.deductible + t.excess, t.deductible + t.excess + t.limit
         near = self.elt[np.maximum(self.elt["exposed"], self.elt["mean"]) > a]
-        out = {"aal": 0.0, "sd": 0.0, "attach": 0.0, "exhaust": 0.0, "oep": dict.fromkeys(rps, 0.0), "aep": dict.fromkeys(rps, 0.0), "events": pd.DataFrame(), "thin": False}
+        out = empty_result(rps)
         if near.empty:
             return out
         cv = EventCurve(near.reset_index(drop=True))
@@ -182,20 +204,7 @@ class DlmLosses:
         # the year as a whole: event losses put on that grid in a way that keeps their mean, then the compound Poisson distribution
         paid = np.array([*paid, paid[-1]])
         mass = np.append(0.0, np.clip((2 * paid[1:-1] - paid[:-2] - paid[2:]) / h, 0, None))
-        many = float(mass.sum())
-        n = 2 ** int(np.ceil(np.log2(STEPS * (many + 10 * np.sqrt(many) + 10))))
-        prob = np.clip(np.fft.irfft(np.exp(np.fft.rfft(mass, n) - many), n), 0, None)
-        year = np.arange(n) * h
-        if t.annual:
-            year = np.minimum(year, t.annual)
-        mean = float((prob * year).sum())
-        out["aal"] = t.share * (mean if t.annual else float((cv.rate * each).sum()))
-        out["sd"] = t.share * float(np.sqrt(max((prob * year ** 2).sum() - mean ** 2, 0)))
-        above = 1 - np.cumsum(prob)                                                             # P(year > j steps), falling
-        for r in rps:
-            k = int(np.argmax(above <= 1 / r))
-            steps = k - 1 + (above[k - 1] - 1 / r) / max(above[k - 1] - above[k], 1e-300) if k else 0.0
-            out["aep"][r] = max(t.share * min(float(steps) * h, t.annual or np.inf), out["oep"][r])
+        whole_year(out, mass, h, t, rps, float((cv.rate * each).sum()))
         out["events"] = pd.DataFrame({"Event ID": near["eventId"].astype("int64").to_numpy(), "Annual rate": cv.rate, "Loss before the layer (mean)": cv.mean, "Expected layer loss": t.share * each})
         return out
 
@@ -229,8 +238,9 @@ def once_in(p: float) -> float:
     return 1 / p if p > 0 else float("nan")
 
 
-def results(groups: list, layers: list, done: Optional[dict] = None) -> dict:
-    """Every layer on every group of losses; done = a dict that remembers what was worked out before. -> {'table', 'curves': {group name: frame}, 'events', 'thin': [text]}. No RMS call."""
+def results(groups: list, layers: list, done: Optional[dict] = None, before: Optional[dict] = None) -> dict:
+    """Every layer on every group of losses; done = a dict that remembers what was worked out before;
+    before = the results of the same call without deductibles and sublimits, to show beside them. -> {'table', 'curves': {group name: frame}, 'events', 'thin': [text]}. No RMS call."""
     rows, curves, events, thin = [], {}, [], []
     for t in layers:
         total, prem = 0.0, t.premium
@@ -256,6 +266,8 @@ def results(groups: list, layers: list, done: Optional[dict] = None) -> dict:
     table = pd.DataFrame(rows)
     if not any(t.premium for t in layers):
         table = table.drop(columns=["Premium", "Loss ratio %"])
+    if before is not None:
+        table.insert(3, "Average loss, no deductibles or sublimits", before["table"]["Average loss"].to_numpy())
     return {"table": table, "curves": {k: pd.concat(v, ignore_index=True) for k, v in curves.items()}, "events": pd.concat(events, ignore_index=True) if events else pd.DataFrame(), "thin": thin}
 
 
@@ -290,12 +302,14 @@ def find_account(df: pd.DataFrame, text: str) -> tuple:
     return df.iloc[0:0], f"account '{text}' has no loss in this analysis" + (f". Did you mean {', '.join(list(dict.fromkeys(near))[:5])}?" if len(near) else "")
 
 
-def read_one(rd, analysis_id, account: str, perspective: str = "GU", say: Callable = lambda f, t: None) -> dict:
-    """One analysis -> {'Analysis ID', 'Analysis Name', 'Peril', 'code', 'tag', 'hd', 'Currency', 'problem', 'notes', 'rows', 'weight', 'aal', 'loc_aal', 'gross_aal', 'tiv', 'route', 'number', 'name'}."""
+def read_one(rd, analysis_id, account: str, perspective: str = "GU", say: Callable = lambda f, t: None, by_site: bool = True) -> dict:
+    """One analysis -> {'Analysis ID', 'Analysis Name', 'Peril', 'code', 'tag', 'hd', 'Currency', 'problem', 'notes', 'rows', 'weight', 'aal', 'loc_aal', 'gross_aal', 'tiv', 'route', 'number', 'name',
+    'sites': the account's locations, 'site_rows': their event losses (empty when RMS has none), 'site_why': why it is empty}."""
     say(0.0, f"Analysis {analysis_id}: reading it")
     meta, why = rd.get_meta_ex(analysis_id)
     out = {"Analysis ID": str(analysis_id), "Analysis Name": g(meta, "analysisName"), "Peril": g(meta, "peril"), "Engine": g(meta, "engineType"), "Currency": g(gobj(meta, "currency"), "currencyCode"), "code": "", "tag": "",
-           "hd": False, "problem": "", "notes": [], "rows": pd.DataFrame(), "weight": 0.0, "aal": None, "loc_aal": None, "gross_aal": None, "tiv": None, "route": "", "number": "", "name": ""}
+           "hd": False, "problem": "", "notes": [], "rows": pd.DataFrame(), "weight": 0.0, "aal": None, "loc_aal": None, "gross_aal": None, "tiv": None, "route": "", "number": "", "name": "",
+           "sites": pd.DataFrame(), "site_rows": pd.DataFrame(), "site_why": ""}
 
     def stop(text):
         out["problem"] = redact(text, rd.key)
@@ -363,6 +377,12 @@ def read_one(rd, analysis_id, account: str, perspective: str = "GU", say: Callab
     out["rows"], out["aal"] = rows, _aal(rows, hd, out["weight"])
     if loc and abs(out["aal"] / loc - 1) * 100 > TIE_PCT:
         out["notes"].append(f"The event losses average {out['aal']:,.0f} a year, but RMS's location AAL for this account is {loc:,.0f}. Find out why before using the layer figures.")
+
+    # 4. the sites, for deductibles in % of a site's value and sublimits by state
+    from .terms import read_sites, site_table                                 # terms.py builds on this file
+    out["sites"], out["site_why"] = site_table(r["locations"], ids, L.aal_columns(r["locations"][[c for c in r["locations"].columns if not c.endswith("AAL (GR)") or perspective == "GR"]])), "the losses by site were not read"
+    if by_site and len(out["sites"]) > 1:
+        out["site_rows"], out["site_why"] = read_sites(rd, reader, out["sites"], hd, ref_fig, out["aal"], out["weight"], lambda f, t: say(0.7 + 0.3 * f, f"Analysis {aid}: {t}"))
     say(1.0, f"Analysis {aid}: done")
     return out
 
