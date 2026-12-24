@@ -24,7 +24,7 @@
       "checksum": "f627919f71d59b3b8d77093f2ea1ba01"
     },
     "rmsc/__init__.py": {
-      "checksum": "e49084d367b63e5bfca3727da0272253"
+      "checksum": "c60f67eb2b0da87df61bf7248f25ea9a"
     },
     "rmsc/accaal.py": {
       "checksum": "eb3c06e53bbf2b01314fdae62fc87d7c"
@@ -49,6 +49,9 @@
     },
     "rmsc/importer.py": {
       "checksum": "c9a7d3fba8603d3cc2cc746df57f938e"
+    },
+    "rmsc/insight.py": {
+      "checksum": "c4fadb05ef5749b509403e822dbe22f1"
     },
     "rmsc/keys.py": {
       "checksum": "8bd0749b816f219029bf4ae0a856341f"
@@ -104,6 +107,9 @@
     "rmsc/ui/p_import.py": {
       "checksum": "cbad431479dbbdea6e1b962c38c2abf2"
     },
+    "rmsc/ui/p_insight.py": {
+      "checksum": "d34b63a0bc7610ad56737e2816fa9b18"
+    },
     "rmsc/ui/p_lists.py": {
       "checksum": "1473a56e131c4d50ece2cfb4c949d9a5"
     },
@@ -111,7 +117,7 @@
       "checksum": "891906dfb0ca309f805570139a964732"
     },
     "rmsc/ui/p_losses.py": {
-      "checksum": "3ae89fe44df419f951414accc6514b26"
+      "checksum": "de049f15939fe295588abc821e2ff2e2"
     },
     "rmsc/ui/p_plt.py": {
       "checksum": "ec6865624418b215131c3143104df544"

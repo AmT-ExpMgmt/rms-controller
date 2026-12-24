@@ -72,3 +72,28 @@ def test_tvar_by_policy_view():
     at.button(key="tv_go").click().run()
     assert not at.exception, at.exception[0].value
     assert "Contribution to TVaR 200" in at.session_state["tv_result"]["res"][0]["df"].columns and at.session_state["td_result"]["rp"] == 250
+
+
+def test_the_other_views():
+    at = go("policy")
+    for view, k in (("Rate adequacy", "lrt"), ("Data quality", "ldq"), ("EP by state", "lst")):
+        at.radio(key="ls_view").set_value(view).run()
+        at.button(key=f"{k}_go").click().run()
+        assert not at.exception, (view, at.exception[0].value)
+        assert f"{k}_result" in at.session_state and not at.error, view
+    at.radio(key="ls_view").set_value("Rate adequacy").run()
+    at.number_input(key="lrt_exp").set_value(90).run()
+    assert "100% or more" in at.error[0].value and not at.exception
+    at.radio(key="ls_view").set_value("Change").run()
+    assert "at least two" in at.info[0].value
+
+
+def test_change_view():
+    at = AppTest.from_string(SCRIPT.replace("MODE", "'policy'").replace("class Conn:", "twin = lambda f: (f.analyses.update({'2': {**f.analyses['1'], 'meta': {**f.analyses['1']['meta'], 'analysisId': 2}}}), f)[1]\n\n\nclass Conn:")
+                             .replace("RiskData(T.Fake(rows, pf, \"HD\", 'policy', 1.0)", "RiskData(twin(T.Fake(rows, pf, \"HD\", 'policy', 1.0))"), default_timeout=60).run()
+    at.text_input(key="ls_paste").set_value("1, 2").run()
+    at.radio(key="ls_view").set_value("Change").run()
+    at.multiselect(key="lch_before").set_value(["1"]).run()
+    at.button(key="lch_go").click().run()
+    assert not at.exception, at.exception[0].value
+    assert at.session_state["lch_result"]["r"]["bridge"]["AAL"].tolist() == [15, 0, 0, 0, 0, 15]

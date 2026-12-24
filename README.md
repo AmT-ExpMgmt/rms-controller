@@ -9,7 +9,7 @@ One Streamlit workspace for the RMS / Moody's Intelligent Risk Platform jobs tha
 | 3 Import | Drop the LOC + ACC CSVs; creates the EDM, imports, verifies counts, optional geocode / hazard, import report. |
 | 4 EDMs and analyses | Searchable lists, newest created first, downloads in your macro / script layouts. |
 | 5 Bulk delete | Analyses or EDMs by name and / or ID, with protection, typed confirmation and read-back. |
-| 6 Losses | One choice of analyses, four views. **AAL by location**: address, TIV and an AAL column per peril and perspective (join on Location ID or Location Number; optional map). **AAL by policy / account**: policy number(s), blanket premium, TIV and AAL per account number. **PML by account**: what each account adds to the portfolio's loss at **any return period you type**. **TVaR by policy**: the same for the average loss beyond it, per policy. |
+| 6 Losses | One choice of analyses, eight views. **AAL by location**: address, TIV and an AAL column per peril and perspective (join on Location ID or Location Number; optional map). **AAL by policy / account**: policy number(s), blanket premium, TIV and AAL per account number. **PML by account**: what each account adds to the portfolio's loss at **any return period you type**. **TVaR by policy**: the same for the average loss beyond it, per policy. **EP by state**, **Rate adequacy**, **Data quality** and **Change**: see below. |
 | 7 Results | EP curves, statistics, RDS events and top 10 locations by perspective. |
 | 8 PLT, ELT, Remetica | The logic of `Get PLT.py`, plus the optional ELT, AAL and settings. |
 | 9 Saved files | Everything saved with "Save a copy on the server". |
@@ -60,6 +60,12 @@ Finds the events or simulated years that make up the portfolio's 1-in-250 (or an
 One row per policy record: its **contribution to the portfolio's TVaR** (these add up), its **own TVaR** (standalone; these do not), the diversification between the two, AAL, premium and limit. Built and checked like PML by account.
 * Where RMS holds event losses only by account, the account has one row with its policy numbers. A loss is never split by premium or limit.
 * The premium is the policy record's own. If the full premium is repeated on every peril, the "% of premium" is too low for each peril.
+
+## EP by state, rate adequacy, data quality, change (screen 6)
+* **EP by state** reads RMS's "portfolio by state" curves (Risk Modeler exposure type 7962). They exist only if the output profile includes the **Admin1** output level for EP. AAL and TIV by state come from the locations and are always shown. State PMLs do not add up.
+* **Rate adequacy**: technical premium = AAL x (1 + volatility load) / (1 - expenses - other losses - margin). The loads on the screen are examples; set your own. It warns when the accounts have policies for a peril that was not picked.
+* **Data quality**: the share of the AAL on a coarse geocode (postcode or worse) or unknown construction, occupancy, year built or stories, and the locations to fix first.
+* **Change**: AAL before, lost accounts, new accounts, exposure (TIV), risk and rate, AAL after. The steps add up. It warns when the model version, model profile or currency differs between the two sides.
 
 ## API keys
 Order used for each key: environment variable (Posit Connect Vars tab: `LI_API_KEY`, `RISKDATA_API_KEY`) -> your saved key -> a box to type it in. **Save these keys on this server** remembers them for you; **Forget this key** removes them. Saved keys are encrypted (Fernet), one file per Posit Connect user; set `RC_KEYS_SECRET` for stronger protection. Keys are never written to logs, exports or saved results.
