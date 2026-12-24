@@ -65,6 +65,8 @@ def _show(k_: str) -> None:
                 ("RMS's own figure", f"{r['rms_pml']:,.0f}" if r["rms_pml"] else "-", f"{gap:.1f}% apart" if gap is not None else "not available", GREEN if gap is not None and gap <= r["tolerance"] else AMBER),
                 (f"TVaR {rp}", f"{r['tvar']:,.0f}", (f"RMS has {r['rms_tvar']:,.0f}" if r["rms_tvar"] else f"{ccy}, the average beyond the 1-in-{rp}"), "#1F4A75"),
                 ("Covered", f"{cover:.0f}%", f"of the {measure}, by {r['read']:,} of {r['accounts']:,} accounts", GREEN if 90 <= cover <= 102 else AMBER)])
+        if r.get("range"):
+            st.caption(f"Uncertainty: with this many simulated years, the 1-in-{rp} is {r['range'][0]:,.0f} to {r['range'][1]:,.0f} (95% range). That is simulation noise only; it does not cover errors in the data or the model.")
         for t in r["notes"]:
             st.warning(t)
         if cover < 90:

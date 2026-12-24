@@ -219,6 +219,8 @@ class HdTail:
         self.pml = self._loss_at(years, p)
         if self.pml <= 0:
             raise ValueError(f"the portfolio has a loss in fewer than 1 in {rp:g} simulated years")
+        spread = 1.96 * math.sqrt(p * (1 - p) * self.weight)
+        self.range = (self._loss_at(years, p + spread), self._loss_at(years, max(p - spread, self.weight)))       # 95% sampling range of the PML
         self.for_tvar = self._slice(years, 0.0, p)
         self.tvar = float((years * self.for_tvar).sum())
         band = self._slice(years, p * BAND[0], p * BAND[1])
@@ -505,6 +507,7 @@ def tail_drivers(rd, analysis_id, perspective: str = "GR", rp: float = 250.0, ba
     else:
         out["df"], covered = account_table(pick, res, failed, tail, rp, perspective, float(acc[aal_col].sum()))
         stray = max((v["stray"] for v in res.values() if v), default=0.0)
+    out["range"] = getattr(tail, "range", None)
     out.update(pml=tail.pml, tvar=tail.tvar, rms_pml=rms_pml, rms_tvar=rms_tvar, tail=tail.size, route=ROUTES[reader.route], accounts=len(acc), read=n - len(failed),
                covered_pml=covered[0], covered_tvar=covered[1])
     if rms_tvar and abs(tail.tvar / rms_tvar - 1) * 100 > out["tolerance"]:

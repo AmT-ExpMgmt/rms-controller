@@ -14,6 +14,7 @@ One Streamlit workspace for the RMS / Moody's Intelligent Risk Platform jobs tha
 | 8 PLT, ELT, Remetica | The logic of `Get PLT.py`, plus the optional ELT, AAL and settings. |
 | 9 Saved files | Everything saved with "Save a copy on the server". |
 | 10 Running Analysis | **Start the perils for an EDM or portfolio in RMS**, with the EDM's treaties, and group them afterwards if you want. See below. |
+| 11 Exposure report | One **analysis ID or EDM** in, a three-page report out: TIV, locations, accounts, premium, AAL, EP by peril, states, construction, occupancy, largest accounts and locations. HTML (print to PDF) and Excel. |
 
 ## Running Analysis (screen 10)
 Choose an EDM, choose the whole EDM or some portfolios, press **Work out the plan**, check the table of ticks, then **Run**.
@@ -66,6 +67,11 @@ One row per policy record: its **contribution to the portfolio's TVaR** (these a
 * **Rate adequacy**: technical premium = AAL x (1 + volatility load) / (1 - expenses - other losses - margin). The loads on the screen are examples; set your own. It warns when the accounts have policies for a peril that was not picked.
 * **Data quality**: the share of the AAL on a coarse geocode (postcode or worse) or unknown construction, occupancy, year built or stories, and the locations to fix first.
 * **Change**: AAL before, lost accounts, new accounts, exposure (TIV), risk and rate, AAL after. The steps add up. It warns when the model version, model profile or currency differs between the two sides.
+
+## Exposure report (screen 11)
+* Covers one portfolio. An EDM can hold the same accounts again in `_FF` / `_SS` portfolios, so the whole EDM is not added up. If RMS does not list a portfolio's accounts, the ones with a loss are used and the Notes say so.
+* From an analysis ID it adds the newest analysis of each other peril on the same portfolio (tick box). AAL is added over perils; PMLs are not.
+* **95% range** (HD): the noise from a limited number of simulated years. It does not cover errors in the data or the model.
 
 ## API keys
 Order used for each key: environment variable (Posit Connect Vars tab: `LI_API_KEY`, `RISKDATA_API_KEY`) -> your saved key -> a box to type it in. **Save these keys on this server** remembers them for you; **Forget this key** removes them. Saved keys are encrypted (Fernet), one file per Posit Connect user; set `RC_KEYS_SECRET` for stronger protection. Keys are never written to logs, exports or saved results.

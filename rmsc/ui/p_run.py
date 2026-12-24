@@ -72,11 +72,11 @@ def render(conn: C.Conn) -> None:
 
 
 # ---------------------------------------------------------------------------------------------- choosing what to run
-def _pick_edm(conn: C.Conn):
+def _pick_edm(conn: C.Conn, k: str = "ra"):
     df = ss.get("edms_df")
     if df is None or df.empty:
         st.info("The EDMs have not been loaded yet.")
-        if st.button("Load EDMs from RMS", type="primary", key="ra_edm_load") and C.need_key(conn, "risk"):
+        if st.button("Load EDMs from RMS", type="primary", key=f"{k}_edm_load") and C.need_key(conn, "risk"):
             load_edms(conn, None)
             st.rerun()
         return None
@@ -84,8 +84,8 @@ def _pick_edm(conn: C.Conn):
     dup = rows["exposureName"].astype(str).duplicated(keep=False)
     labels = {(f"{n} ({i})" if d else str(n)): {"id": str(i), "name": str(n)} for n, i, d in zip(rows["exposureName"], rows["exposureId"], dup)}
     c1, c2 = st.columns([4, 1.2])
-    pick = c1.selectbox("EDM", list(labels), index=None, placeholder="Choose an EDM (type to search)", key="ra_edm")
-    if c2.button("Reload EDMs", key="ra_edm_reload", **C.STRETCH):
+    pick = c1.selectbox("EDM", list(labels), index=None, placeholder="Choose an EDM (type to search)", key=f"{k}_edm")
+    if c2.button("Reload EDMs", key=f"{k}_edm_reload", **C.STRETCH):
         load_edms(conn, None)
         st.rerun()
     return labels.get(pick) if pick else None
