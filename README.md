@@ -15,6 +15,7 @@ One Streamlit workspace for the RMS / Moody's Intelligent Risk Platform jobs tha
 | 9 Saved files | Everything saved with "Save a copy on the server". |
 | 10 Running Analysis | **Start the perils for an EDM or portfolio in RMS**, with the EDM's treaties, and group them afterwards if you want. See below. |
 | 11 Account AAL | One row per **account number**: policy number(s), **blanket premium**, TIV and an AAL column per peril and perspective. See below. |
+| 12 1-in-250 drivers | How much each account adds to the portfolio's **1-in-250 loss and TVaR**, per analysis. See below. |
 
 ## Running Analysis (screen 10)
 Choose an EDM, choose the whole EDM or some portfolios, press **Work out the plan**, check the table of ticks, then **Run**.
@@ -48,6 +49,14 @@ The location AAL of screen 6 added up by account, with the account number, polic
 * **Portfolio name and ID** are optional columns (tick box, off by default); they do not change the rows.
 * **What can I get by policy?** checks whether the picked analyses hold statistics, PML curves and event losses by policy, account or location (this depends on the output profile they were run with), and says what could be built: standalone PML, TVaR, contribution to the 250.
 * Policies come from the standard `/policies` list; HD step policies are a separate RMS list and are not read.
+
+## 1-in-250 drivers (screen 12)
+Finds the events or simulated years that make up the portfolio's 1-in-250 (or 100, 200, 500, 1,000), then each account's loss in exactly those. The shares add up to the portfolio's figure; standalone PMLs do not.
+* **Needs event losses by account or policy**, which only exist if the analysis's output profile saved them. If not, the screen says so.
+* **Contribution to 1-in-250** uses a band around it (the 200 to 333 year losses for 250), because one event alone would be a lottery. **Contribution to TVaR** uses everything beyond it.
+* **HD** uses the PLT (OEP or AEP). **DLM** uses the ELT with secondary uncertainty (OEP only); each event's tail loss is shared by mean loss, which is an approximation.
+* **Checked** against RMS's own EP curve, with a warning beyond 2%. The part of the 1-in-250 the accounts read do not explain is shown.
+* GU and GR only, one peril at a time.
 
 ## API keys
 Order used for each key: environment variable (Posit Connect Vars tab: `LI_API_KEY`, `RISKDATA_API_KEY`) -> your saved key -> a box to type it in. **Save these keys on this server** remembers them for you; **Forget this key** removes them. Saved keys are encrypted (Fernet), one file per Posit Connect user; set `RC_KEYS_SECRET` for stronger protection. Keys are never written to logs, exports or saved results.

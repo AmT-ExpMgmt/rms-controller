@@ -126,6 +126,7 @@ PAGES = [
     ("9  Saved files", "p_saved"),
     ("10  Running Analysis", "p_run"),
     ("11  Account AAL", "p_accaal"),
+    ("12  1-in-250 drivers", "p_tail"),
 ]
 LABELS = [p[0] for p in PAGES]
 ss = st.session_state

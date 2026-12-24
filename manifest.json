@@ -15,7 +15,7 @@
   },
   "files": {
     "streamlit_app.py": {
-      "checksum": "2d6bdf02a64b8a9f4ec2ffb919f64e21"
+      "checksum": "6e1d9fe94bf3f2e361081e0a948549bf"
     },
     "requirements.txt": {
       "checksum": "4eb8056ac0096e2f14d48c460d94fb0b"
@@ -24,7 +24,7 @@
       "checksum": "f627919f71d59b3b8d77093f2ea1ba01"
     },
     "rmsc/__init__.py": {
-      "checksum": "82c5c1c50f8488eed38cc9519a11cd8a"
+      "checksum": "e80961edcc78349a33396b93328abff6"
     },
     "rmsc/accaal.py": {
       "checksum": "eb3c06e53bbf2b01314fdae62fc87d7c"
@@ -80,6 +80,9 @@
     "rmsc/search.py": {
       "checksum": "a381ce51a41dd5ccc9bc9ed38d5b025f"
     },
+    "rmsc/tail.py": {
+      "checksum": "7faa862381b871cdc856fb8c96bfddc2"
+    },
     "rmsc/ui/__init__.py": {
       "checksum": "99c4bfdb1f85cf969cc05cba05bb54bb"
     },
@@ -118,6 +121,9 @@
     },
     "rmsc/ui/p_saved.py": {
       "checksum": "1e6279d8cc66703b53a013da8d849fd6"
+    },
+    "rmsc/ui/p_tail.py": {
+      "checksum": "bcd0f26705c3ba26a2f8bcbee63c7473"
     }
   },
   "environment": {
