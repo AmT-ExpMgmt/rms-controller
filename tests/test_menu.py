@@ -14,14 +14,14 @@ NAMES = [label for _g, screens in style.MENU for label, _m in screens]
 
 
 def test_every_screen_is_on_the_menu_once():
-    assert len(set(NAMES)) == len(NAMES) == 11 and len(set(style.SCREENS)) == 11
+    assert len(set(NAMES)) == len(NAMES) == 12 and len(set(style.SCREENS)) == 12
     assert all(callable(importlib.import_module(f"rmsc.ui.{m}").render) for m in style.SCREENS)
 
 
 def test_group_names_stand_above_the_right_screen():
     at = [int(n) for n in re.findall(r"nth-of-type\((\d+)\)::before \{ content", style.CSS)]
     firsts = [NAMES.index(screens[0][0]) + 1 for _g, screens in style.MENU]
-    assert at == firsts == [1, 6, 7, 10]
+    assert at == firsts == [1, 7, 8, 11]
 
 
 def test_nothing_points_at_a_screen_by_number():

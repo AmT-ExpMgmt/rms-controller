@@ -2,7 +2,7 @@
 their computer for less of it. It is plain CSS on Streamlit's own elements, so a rule that a newer Streamlit no longer matches simply does nothing."""
 
 # the menu: group -> (name, module in rmsc/ui). One row, every screen one click away; the group names stand above it
-MENU = (("Data", (("Geocoder", "p_geocode"), ("Hazards", "p_hazard"), ("Import", "p_import"), ("EDMs and analyses", "p_lists"), ("Bulk delete", "p_delete"))),
+MENU = (("Data", (("Geocoder", "p_geocode"), ("Hazards", "p_hazard"), ("Import", "p_import"), ("EDMs and analyses", "p_lists"), ("Bulk delete", "p_delete"), ("SQL", "p_sql"))),
         ("Run", (("Running Analysis", "p_run"),)),
         ("Losses", (("Losses", "p_losses"), ("Results", "p_results"), ("Exposure report", "p_report"))),
         ("Files", (("PLT, ELT, Remetica", "p_plt"), ("Saved files", "p_saved"))))

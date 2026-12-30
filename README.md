@@ -9,6 +9,7 @@ One Streamlit workspace for the RMS / Moody's Intelligent Risk Platform jobs tha
 |  | Import | Drop the LOC + ACC CSVs; creates the EDM, imports, verifies counts, optional geocode / hazard, import report. |
 |  | EDMs and analyses | Searchable lists, newest created first, downloads in your macro / script layouts. |
 |  | Bulk delete | Analyses or EDMs by name and / or ID, with protection, typed confirmation and read-back. |
+|  | SQL | Run a read-only query on a **SQL Server** database with Windows sign-in, save it for next time, and download the result (Excel, CSV). |
 | Run | Running Analysis | **Start the perils for an EDM or portfolio in RMS**, with the EDM's treaties, and group them afterwards if you want. See below. |
 | Losses | Losses | One choice of analyses, ten views. **AAL by location**: address, TIV and an AAL column per peril and perspective (join on Location ID or Location Number; optional map). **Hexagon map**: AAL, TIV and loss rate on Uber H3 hexagons, and accumulation within a radius. **AAL by policy / account**: policy number(s), blanket premium, TIV and AAL per account number. **PML by account**: what each account adds to the portfolio's loss at **any return period you type**. **TVaR by policy**: the same for the average loss beyond it, per policy. **Dynamic layer**: type any layer (`15m xs 10m`) and get one account's losses to it. **EP by state**, **Rate adequacy**, **Data quality** and **Change**: see below. |
 |  | Results | EP curves, statistics, RDS events and top 10 locations by perspective. |
@@ -41,6 +42,15 @@ Tick layers in the table, or use **Quick pick** (all risk scores, all loss costs
 * **Look:** one stylesheet, `rmsc/ui/style.py`: colours and shapes at the top, movement at the bottom. Movement is off for anyone whose computer asks for reduced motion.
 * **Several analyses are read at the same time** (three at once), and share what they read: an EDM's accounts, policies and locations are read once per press of a button. Connections stay open between clicks; API keys go with each request, never with the connection.
 * **Excel files** of big tables are written about nine times faster. A character Excel cannot hold (one in an address, say) no longer stops a download.
+
+## SQL
+Type or paste a query, **Run query**, and download the result. **Test connection** says which server, database and account answered.
+* **Sign-in:** Windows sign-in, no password. On Posit Connect it is the service account IT gives the content; on a Windows computer it is your own login.
+* **It only reads:** one `SELECT` (or `WITH ... SELECT`) at a time. Anything that changes data is refused before it is sent, and every run ends with a rollback. Give the account read rights only: that is the real protection. Everyone who can open the app can query with it.
+* **Once, on Posit Connect:** the content must be set up for Kerberos (its name in small letters with hyphens only), and its service account needs read access to the database.
+* **Vars tab:** `SQL_SERVER` (the full name, with the domain) and `SQL_DATABASE`; optional `SQL_DRIVER` (normally `SQLServer`, Posit's own, or the newest Microsoft driver on Windows). Without them the last connection that worked is used.
+* **Saved queries** are kept in the app's save folder for everyone who uses the app, not in this repository.
+* **Limits:** 100,000 rows and 5 minutes unless changed (at most 1,000,000 rows and 30 minutes). A result that was cut short says so.
 
 ## Dynamic layer (Losses)
 Read one account's **ground-up losses event by event** once, then type the **limit, attachment and line size** (100% unless you change it). The app applies them itself, so a change needs no new RMS run.
@@ -103,7 +113,7 @@ Big lists are read as parallel pages; the analyses list is held between visits a
 
 ## Deploy (Posit Connect, Python 3.11.9)
 1. **Deploy the folder that contains `manifest.json` and `requirements.txt` directly** - they must be at the top level of what you upload or push. Run `python tools/check_deploy.py` there first.
-2. Vars tab: `LI_API_KEY`, `RISKDATA_API_KEY` (or save them in the app); optional `RC_KEYS_SECRET`, `RMS_HOST`, `RMS_RESOURCE_GROUP_ID`, `RC_SAVE_DIR`, `RC_VERIFY_SSL`.
+2. Vars tab: `LI_API_KEY`, `RISKDATA_API_KEY` (or save them in the app); for the SQL screen `SQL_SERVER`, `SQL_DATABASE`; optional `RC_KEYS_SECRET`, `RMS_HOST`, `RMS_RESOURCE_GROUP_ID`, `RC_SAVE_DIR`, `RC_VERIFY_SSL`.
 3. If you change a file, run `python tools/make_manifest.py`.
 
 ## Status of testing

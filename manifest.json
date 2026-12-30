@@ -18,13 +18,13 @@
       "checksum": "216574cf216ce4d3f6acde7be607605a"
     },
     "requirements.txt": {
-      "checksum": "0e8c6b3c545ed0f6174aaae91bd13347"
+      "checksum": "c7cbe9f43b570ba342c81a08c3a443c1"
     },
     ".streamlit/config.toml": {
       "checksum": "0e9387a69dfa3f00434be6311b2c96c2"
     },
     "rmsc/__init__.py": {
-      "checksum": "b6a6ca0a20e3d5bc25a2e3c573d8718e"
+      "checksum": "5913db662ebb6758635c9033f6aa9e7d"
     },
     "rmsc/accaal.py": {
       "checksum": "9a7622dcff0b6655c44251ab4bdd6602"
@@ -92,6 +92,9 @@
     "rmsc/search.py": {
       "checksum": "a381ce51a41dd5ccc9bc9ed38d5b025f"
     },
+    "rmsc/sql.py": {
+      "checksum": "e67037d17f688ddb580d2ddd1081660b"
+    },
     "rmsc/tail.py": {
       "checksum": "e6c79da75dac7c230781d3d1b4c4fd9d"
     },
@@ -152,11 +155,14 @@
     "rmsc/ui/p_saved.py": {
       "checksum": "1e6279d8cc66703b53a013da8d849fd6"
     },
+    "rmsc/ui/p_sql.py": {
+      "checksum": "ba6f0d7b8e00a57f5a188b63412a655c"
+    },
     "rmsc/ui/p_tail.py": {
       "checksum": "c5c375a3469866eb5b635478a7bec6d1"
     },
     "rmsc/ui/style.py": {
-      "checksum": "d956493734eabf5e9149d158470c9635"
+      "checksum": "2807a9a0b868680259d2e39bf14b3944"
     }
   },
   "environment": {
