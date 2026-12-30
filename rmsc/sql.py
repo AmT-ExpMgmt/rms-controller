@@ -125,7 +125,10 @@ def conn_string(server: str, database: str, available: list = (), windows: bool 
     if bad:
         raise SqlError(bad)
     auth = "Trusted_Connection=yes" if windows else "Trusted_Connection=true;Integrated_Security=true"
-    return f"Driver={{{pick_driver(list(available), windows)}}};Server={server.strip()};Database={database.strip()};{auth}"
+    driver = pick_driver(list(available), windows)
+    if windows and driver.lower().startswith("odbc driver"):       # encrypted, without asking for a certificate this PC knows: company servers mostly have their own
+        auth += ";Encrypt=yes;TrustServerCertificate=yes"
+    return f"Driver={{{driver}}};Server={server.strip()};Database={database.strip()};{auth}"
 
 
 _KNOWN = (

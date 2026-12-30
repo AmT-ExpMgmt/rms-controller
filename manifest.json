@@ -24,7 +24,7 @@
       "checksum": "0e9387a69dfa3f00434be6311b2c96c2"
     },
     "rmsc/__init__.py": {
-      "checksum": "5913db662ebb6758635c9033f6aa9e7d"
+      "checksum": "171ed5691f1837b3e061ade85a712219"
     },
     "rmsc/accaal.py": {
       "checksum": "9a7622dcff0b6655c44251ab4bdd6602"
@@ -93,7 +93,7 @@
       "checksum": "a381ce51a41dd5ccc9bc9ed38d5b025f"
     },
     "rmsc/sql.py": {
-      "checksum": "e67037d17f688ddb580d2ddd1081660b"
+      "checksum": "309c4e42f33a0beb39761f734192da59"
     },
     "rmsc/tail.py": {
       "checksum": "e6c79da75dac7c230781d3d1b4c4fd9d"

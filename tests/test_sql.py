@@ -89,7 +89,7 @@ def test_pasted_text_is_cleaned():
 def test_connection_text(monkeypatch):
     monkeypatch.delenv("SQL_DRIVER", raising=False)
     assert Q.conn_string("srv.x.com", "Db", windows=False) == "Driver={SQLServer};Server=srv.x.com;Database=Db;Trusted_Connection=true;Integrated_Security=true"
-    assert Q.conn_string("srv", "Db", Db().drivers(), windows=True) == "Driver={ODBC Driver 17 for SQL Server};Server=srv;Database=Db;Trusted_Connection=yes"
+    assert Q.conn_string("srv", "Db", Db().drivers(), windows=True) == "Driver={ODBC Driver 17 for SQL Server};Server=srv;Database=Db;Trusted_Connection=yes;Encrypt=yes;TrustServerCertificate=yes"
     assert not Q.problem_with(r"srv\INST,1433", "My Db")
     for bad in (("a;UID=x", "d"), ("a", "d;PWD=1"), ("a}", "d"), ("", "d"), ("a", "")):
         with pytest.raises(Q.SqlError):
